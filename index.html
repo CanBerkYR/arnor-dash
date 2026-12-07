@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121418">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<title>Arnor Dash</title>
+<style>
+/* VOICE: Arnor Garage atölye kimliği, premium ve teknik
+   IDEA: Arnor portalının gümüş-gri cam paneli, araç ekranında
+   PICTURE: turuncu boost yayı + devir şeridi
+   COLOUR/TYPE: koyu grafit zemin, gümüş cam, ölçülü turuncu; Plus Jakarta Sans + JetBrains Mono
+   LAYOUT: solda menü (telefonda altta), sağda sayfa */
+:root{--bg:#121418;--pn:rgba(255,255,255,.055);--pn2:rgba(255,255,255,.08);--ln:rgba(255,255,255,.12);--ink:#eef0f3;--mu:#9aa1ac;--ac:#ff7a1a;--ac2:#ffa149;--ok:#22c55e;--wa:#f5b400;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(255,122,26,.10),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(190,200,215,.10),transparent 60%),linear-gradient(160deg,#16191e,#0e1013 70%)}
+body{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+.num{font-variant-numeric:tabular-nums;font-family:var(--mono);letter-spacing:-.02em}
+button{font:inherit;color:inherit;background:var(--pn2);border:1px solid var(--ln);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.pri{background:linear-gradient(180deg,rgba(255,122,26,.32),rgba(255,122,26,.18));border-color:rgba(255,140,50,.6);color:#fff;font-weight:700;box-shadow:0 0 18px rgba(255,122,26,.18)}
+button:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--ln);flex-wrap:wrap;background:rgba(255,255,255,.03);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.brand svg{width:34px;height:34px;flex:none}
+.brand div{line-height:1.05}.brand strong{font-weight:800;font-size:18px;letter-spacing:.06em}.brand small{display:block;font-size:12px;color:var(--mu);font-weight:600}
+.brand small b{color:var(--ac)}
+#st{font-size:14px;color:var(--mu);display:flex;align-items:center;gap:8px}
+#st i{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block}
+#st.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}#st.busy i{background:var(--wa)}
+.wrap{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
+nav{display:flex;flex-direction:column;gap:6px;padding:14px;border-right:1px solid var(--ln);overflow:auto;background:rgba(255,255,255,.025)}
+nav button{text-align:start;border:0;background:transparent;font-weight:600;color:var(--mu);position:relative}
+nav button[aria-current=true]{color:var(--ink);background:linear-gradient(90deg,rgba(255,122,26,.22),rgba(255,255,255,.04));box-shadow:inset 3px 0 0 var(--ac)}
+nav button small{display:block;font-weight:400;font-size:12px;opacity:.7}
+main{overflow:auto;padding:18px max(16px,env(safe-area-inset-right)) 24px 18px}
+section[hidden]{display:none}
+h2{font-size:22px;margin:0 0 14px}
+.note{color:var(--mu);font-size:14px}
+@media(max-width:700px){.wrap{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}nav{order:2;flex-direction:row;border:0;border-top:1px solid var(--ln);padding:6px 6px max(6px,env(safe-area-inset-bottom));overflow-x:auto;background:rgba(18,20,24,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}nav button[aria-current=true]{box-shadow:inset 0 -3px 0 var(--ac)}nav button{flex:1 0 auto;text-align:center;font-size:14px;padding:0 10px}nav button small{display:none}main{order:1}}
+</style>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb06a"/><stop offset="1" stop-color="#ff6a00"/></linearGradient></defs><path d="M20 3 37 35H28.5L20 18.5 11.5 35H3Z" fill="url(#lg)"/><path d="M14.5 29h11l-2.2-4.2h-6.6Z" fill="#121418"/></svg><div><strong>ARNOR GARAGE</strong><small>Dash · <b>F30 N20</b></small></div></div>
+  <div id="st"><i></i><span id="stT">Bağlı değil</span></div>
+  <button id="bCon" class="pri">Bağlan</button>
+  <button id="bDemo">Demo</button>
+  <button id="bFs" aria-label="Tam ekran">⛶</button>
+</header>
+<div class="wrap">
+<nav id="nav">
+  <button data-p="live" aria-current="true">Canlı veri<small>Gösterge</small></button>
+  <button data-p="graph">Grafik / Kayıt<small>CSV log</small></button>
+  <button data-p="diag">Arıza<small>DME hafızası</small></button>
+  <button data-p="term">Terminal<small>Ham komut</small></button>
+  <button data-p="map">Harita<small>Yakında</small></button>
+  <button data-p="cool">Max Cooling<small>Yakında</small></button>
+</nav>
+<main>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.025));border:1px solid var(--ln);border-radius:18px;padding:16px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.08)}
+.gauge{position:relative;display:grid;place-items:center}
+.gauge svg{width:100%;max-width:380px;height:auto;display:block}
+.gv{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding-top:20px}
+.gv b{font-size:clamp(44px,8vw,72px);line-height:1;font-weight:800}
+.gv span{color:var(--mu);font-size:14px}.gv b{color:#fff;transition:color .2s,text-shadow .2s}.gv b.w{color:#ffb14a;text-shadow:0 0 18px rgba(255,140,40,.6)}.gv b.h{color:#ff4d40;text-shadow:0 0 22px rgba(255,60,50,.75)}
+.rpmc{display:flex;flex-direction:column;justify-content:center;gap:14px}
+.rpmv{font-size:clamp(40px,7vw,64px);font-weight:800;line-height:1}
+.rpmv small{font-size:16px;color:var(--mu);font-weight:500;margin-inline-start:6px}.rpmv span{transition:color .15s,text-shadow .15s}.rpmv .w{color:#ffb14a}.rpmv .h{color:#ff4d40;text-shadow:0 0 18px rgba(255,60,50,.7)}
+.bar{position:relative}.bar::after{content:'';position:absolute;inset:0 0 0 85.7%;background:repeating-linear-gradient(135deg,rgba(255,59,48,.35) 0 4px,transparent 4px 8px);border-left:2px solid #ff3b30}
+.bar{height:22px;border-radius:6px;background:var(--pn2);overflow:hidden;border:1px solid var(--ln)}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#22c55e 40%,#facc15 62%,#ff9a3c 78%,#ff2d2d);background-size:var(--bw,100%) 100%;transition:width .12s linear;box-shadow:0 0 16px rgba(255,122,26,.4)}
+.ticks{display:flex;justify-content:space-between;color:var(--mu);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{--c:#9aa1ac;position:relative;overflow:hidden;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--c) 22%,transparent),transparent 62%),linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid color-mix(in srgb,var(--c) 38%,rgba(255,255,255,.08));border-radius:14px;padding:12px 14px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 22px color-mix(in srgb,var(--c) 12%,transparent);transition:border-color .4s,box-shadow .4s}
+.tile .l{color:#c9ced6;font-size:13px;display:flex;align-items:center;gap:7px}
+.tile .l i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);flex:none}
+.tile .l em{margin-inline-start:auto;font-style:normal;font-size:11px;font-weight:700;color:var(--c)}
+.tile .v small{color:color-mix(in srgb,var(--c) 70%,#9aa1ac)!important}
+.sp{display:block;width:100%;height:34px;margin:2px 0 4px}
+.sp polyline{fill:none;stroke:var(--c);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.sp polygon{fill:color-mix(in srgb,var(--c) 22%,transparent)}
+.mb{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:6px}
+.mb div{height:100%;width:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 45%,transparent),var(--c));box-shadow:0 0 8px var(--c);transition:width .15s linear}
+.tile .v{font-size:30px;font-weight:700;line-height:1.15}
+.tile .v small{font-size:14px;color:var(--mu);font-weight:500;margin-inline-start:4px}
+.tile .mm{font-size:12px;color:var(--mu)}
+.tile.na{opacity:.35}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+@media(max-width:700px){.top{grid-template-columns:1fr}}
+</style>
+<section id="p-live">
+  <div class="top">
+    <div class="card gauge">
+      <svg viewBox="0 0 200 170" aria-hidden="true">
+        <path d="M30 150 A85 85 0 1 1 170 150" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14" stroke-linecap="round" pathLength="100"/>
+        <defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset=".35" stop-color="#22c55e"/><stop offset=".65" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ff2d2d"/></linearGradient></defs><filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter>
+        <path d="M20.1 156.8 A97 97 0 1 1 179.9 156.8" fill="none" stroke="#38bdf8" stroke-width="3" pathLength="100" stroke-dasharray="33.3 100" opacity=".8"/>
+        <path d="M20.1 156.8 A97 97 0 1 1 179.9 156.8" fill="none" stroke="#22c55e" stroke-width="3" pathLength="100" stroke-dasharray="30 100" stroke-dashoffset="-33.8" opacity=".8"/>
+        <path d="M20.1 156.8 A97 97 0 1 1 179.9 156.8" fill="none" stroke="#ff9a3c" stroke-width="3" pathLength="100" stroke-dasharray="19 100" stroke-dashoffset="-64.3" opacity=".9"/>
+        <path d="M20.1 156.8 A97 97 0 1 1 179.9 156.8" fill="none" stroke="#ff3b30" stroke-width="3" pathLength="100" stroke-dasharray="16.7 100" stroke-dashoffset="-83.8"/>
+        <path id="gGlow" d="M30 150 A85 85 0 1 1 170 150" fill="none" stroke="url(#ga)" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" filter="url(#gl)" opacity=".7"/>
+        <path id="gArc" d="M30 150 A85 85 0 1 1 170 150" fill="none" stroke="url(#ga)" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+        <g id="gTk" fill="#8b919c" font-size="9" text-anchor="middle"></g>
+      </svg>
+      <div class="gv"><b class="num" id="gVal">—</b><span>BOOST bar · maks <span id="gMax" class="num">—</span></span></div>
+    </div>
+    <div class="card rpmc">
+      <div class="rpmv num"><span id="rpm">—</span><small>rpm</small></div>
+      <div class="bar"><div id="rpmBar"></div></div>
+      <div class="ticks num"><span>0</span><span>2</span><span>4</span><span>6</span><span>7k</span></div>
+      <div class="note" id="mapNote">Boost = MAP − baro. Standart OBD MAP en fazla 255 kPa okur (≈1,5 bar boost); üstü BMW DID ile gelecek.</div>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="row"><button id="bMM">Min/maks sıfırla</button><span class="note" id="hz"></span></div>
+</section>
+
+<style>
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{min-height:38px;border-radius:20px;font-size:14px;padding:0 14px}
+.chip[aria-pressed=true]{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.fig{position:relative;height:clamp(240px,45vh,420px);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--ln);border-radius:18px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.rec{color:var(--ac);font-weight:700}
+</style>
+<section id="p-graph" hidden>
+  <h2>Grafik ve kayıt</h2>
+  <div class="row" style="margin:0 0 10px"><button id="gAll">Tümünü seç</button><button id="gNone">Temizle</button><button id="gMode">Görünüm: Otomatik</button><span class="note">4'ten fazla seçimde her parametre kendi şeridinde çizilir.</span></div>
+  <div class="chips" id="chips"></div>
+  <div class="fig"><canvas id="cv"></canvas></div>
+  <div class="row">
+    <button id="bRec" class="pri">Kaydı başlat</button>
+    <button id="bCsv">CSV indir</button>
+    <span class="note num" id="recInfo">Kayıt yok</span>
+  </div>
+  <p class="note">Grafik son 30 saniyeyi gösterir; her eğri kendi aralığına ölçeklenir. <b>Kayıt (CSV), grafikte seçili olsun olmasın okunan bütün parametreleri</b> satır satır yazar.</p>
+</section>
+
+<style>
+.dtc{display:grid;gap:8px;margin-top:14px}
+.dtc div{display:flex;gap:14px;align-items:baseline;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--ln);border-radius:12px;padding:12px 14px;flex-wrap:wrap}
+.dtc b{font-size:20px;font-family:var(--mono);color:var(--ac2)}
+pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln);border-radius:12px;padding:12px;overflow:auto;font-size:13px;max-height:320px;white-space:pre-wrap;word-break:break-all}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:9}
+.modal[hidden]{display:none}
+.modal .card{max-width:420px;background:#1b1e24}
+</style>
+<section id="p-diag" hidden>
+  <h2>DME arıza hafızası</h2>
+  <p class="note">UDS üzerinden DME (adres 0x12) okunur: ATSH6F1, ATCEA12, ATCRA612. Kodlar ISTA'daki gibi 6 haneli hex olarak gösterilir.</p>
+  <div class="row"><button id="bRd" class="pri">Arızaları oku</button><button id="bClr">Arızaları sil</button></div>
+  <div class="dtc" id="dtc"></div>
+  <details style="margin-top:14px"><summary class="note">Ham cevap</summary><pre id="dtcRaw"></pre></details>
+</section>
+
+<section id="p-term" hidden>
+  <h2>Terminal</h2>
+  <form id="fT" class="row" style="margin:0 0 12px">
+    <input id="iT" autocomplete="off" autocapitalize="characters" placeholder="ör. 22F190 veya ATDP" style="flex:1;min-width:180px;font:16px var(--mono);background:rgba(0,0,0,.3);color:var(--ink);border:1px solid var(--ln);border-radius:10px;min-height:44px;padding:0 12px">
+    <button class="pri">Gönder</button>
+    <button type="button" id="bU">UDS modu</button>
+    <button type="button" id="bO">OBD modu</button>
+  </form>
+  <pre id="log"></pre>
+</section>
+
+<section id="p-map" hidden>
+  <h2>Harita seçimi</h2>
+  <p class="note">DME içinde harita değiştirme için yazılımda seçici (kod yaması) gerekiyor. Altyapı netleşince bu sayfa aktif olacak.</p>
+</section>
+<section id="p-cool" hidden>
+  <h2>Max Cooling</h2>
+  <p class="note">Elektrikli fan ve su pompası aktivasyonu. ISTA'daki aktivasyon rutini doğrulandıktan sonra eklenecek.</p>
+</section>
+</main>
+</div>
+
+<div class="modal" id="mdl" hidden><div class="card">
+  <h2 id="mT">Emin misin?</h2><p class="note" id="mB"></p>
+  <div class="row"><button id="mNo">Vazgeç</button><button id="mYes" class="pri">Evet</button></div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const dec=new TextDecoder(),enc=new TextEncoder();
+
+// ---- Parametreler (Mode 01) ----
+const P={
+ '0C':{k:'rpm',n:'Devir',u:'rpm',b:2,f:d=>(d[0]*256+d[1])/4,d:0,r:[0,7000]},
+ '0B':{k:'map',n:'MAP',u:'kPa',b:1,f:d=>d[0],d:0,r:[0,255]},
+ '33':{k:'baro',n:'Baro',u:'kPa',b:1,f:d=>d[0],d:0,r:[80,110]},
+ '0D':{k:'spd',n:'Hız',u:'km/h',b:1,f:d=>d[0],d:0,r:[0,250]},
+ '11':{k:'tps',n:'Gaz kelebeği',u:'%',b:1,f:d=>d[0]*100/255,d:0,r:[0,100]},
+ '04':{k:'load',n:'Yük',u:'%',b:1,f:d=>d[0]*100/255,d:0,r:[0,100]},
+ '0E':{k:'ign',n:'Avans',u:'°',b:1,f:d=>d[0]/2-64,d:1,r:[-10,50]},
+ '0F':{k:'iat',n:'Emme havası',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[0,90]},
+ '05':{k:'ect',n:'Soğutma suyu',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[0,130]},
+ '5C':{k:'oil',n:'Yağ',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[0,150]},
+ '24':{k:'lam',n:'Lambda',u:'λ',b:4,f:d=>(d[0]*256+d[1])*2/65536,d:3,r:[.6,1.3]},
+ '34':{k:'lam',n:'Lambda',u:'λ',b:4,f:d=>(d[0]*256+d[1])*2/65536,d:3,r:[.6,1.3]},
+ '44':{k:'lamc',n:'Hedef λ',u:'λ',b:2,f:d=>(d[0]*256+d[1])*2/65536,d:3,r:[.6,1.3]},
+ '06':{k:'stft',n:'STFT',u:'%',b:1,f:d=>(d[0]-128)*100/128,d:1,r:[-25,25]},
+ '07':{k:'ltft',n:'LTFT',u:'%',b:1,f:d=>(d[0]-128)*100/128,d:1,r:[-25,25]},
+ '23':{k:'rail',n:'Ray basıncı',u:'bar',b:2,f:d=>(d[0]*256+d[1])/10,d:0,r:[0,250]},
+ '42':{k:'volt',n:'Voltaj',u:'V',b:2,f:d=>(d[0]*256+d[1])/1000,d:2,r:[10,15]},
+ '46':{k:'amb',n:'Dış hava',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[-20,50]}
+};
+const BOOST={k:'boost',n:'Boost',u:'bar',d:2,r:[-1,2]};
+const FAST=['0C','0B','0D','11','0E','04'];
+const SLOW=['0F','05','5C','24','34','44','06','07','23','42','33','46'];
+const TILE=['spd','tps','load','ign','iat','ect','oil','lam','lamc','stft','ltft','rail','volt','map','baro','amb'];
+const DEF={};for(const p in P)DEF[P[p].k]=P[p];DEF.boost=BOOST;
+
+const S={ch:null,wr:null,buf:'',pend:null,q:Promise.resolve(),poll:false,loopP:null,demo:false,
+ sup:new Set(),multi:true,v:{},mm:{},h:[],rec:false,rows:[],sel:['boost','rpm','ign','lam'],n:0,t0:performance.now()};
+
+// ---- UI: menü ----
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ for(const x of $('nav').children)x.setAttribute('aria-current',x===b);
+ for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='p-'+b.dataset.p;
+ if(b.dataset.p==='graph')drawG();};
+const status=(t,c)=>{$('stT').textContent=t;$('st').className=c||''};
+const log=(s)=>{const l=$('log');l.textContent=(l.textContent+s+'\n').slice(-20000);l.scrollTop=l.scrollHeight};
+function ask(t,b){return new Promise(r=>{$('mT').textContent=t;$('mB').textContent=b;$('mdl').hidden=false;
+ $('mYes').onclick=()=>{$('mdl').hidden=true;r(true)};$('mNo').onclick=()=>{$('mdl').hidden=true;r(false)}})}
+
+// gösterge ölçek yazıları
+{const g=$('gTk');let h='';for(let i=0;i<=6;i++){const v=-1+i*.5,a=(214-i*41.33)*Math.PI/180;
+ h+=`<text x="${(100+68*Math.cos(a)).toFixed(1)}" y="${(102-68*Math.sin(a)+3).toFixed(1)}">${v}</text>`}g.innerHTML=h}
+
+// karolar
+// renk ve durum bölgeleri
+const ZC={cold:'#38bdf8',ok:'#22c55e',warn:'#f5b400',hot:'#ff3b30'};
+const BASE={spd:'#60a5fa',tps:'#ff9a3c',load:'#fb923c',ign:'#c084fc',lam:'#2dd4bf',lamc:'#5eead4',stft:'#facc15',ltft:'#fde047',rail:'#38bdf8',map:'#ff7a1a',baro:'#94a3b8',amb:'#7dd3fc'};
+const ZONE={
+ ect:v=>v<70?'cold':v<=105?'ok':v<=112?'warn':'hot',
+ oil:v=>v<80?'cold':v<=120?'ok':v<=135?'warn':'hot',
+ iat:v=>v<=45?'ok':v<=60?'warn':'hot',
+ volt:v=>v<12.4?'hot':v<13?'warn':v<=14.9?'ok':'warn',
+ stft:v=>Math.abs(v)<=5?'ok':Math.abs(v)<=10?'warn':'hot',
+ ltft:v=>Math.abs(v)<=5?'ok':Math.abs(v)<=10?'warn':'hot'};
+const ZT={cold:'SOĞUK',ok:'',warn:'DİKKAT',hot:'YÜKSEK'};
+$('tiles').innerHTML=TILE.map(k=>{const d=DEF[k];return `<div class="tile na" id="t-${k}" style="--c:${BASE[k]||'#9aa1ac'}"><div class="l"><i></i>${d.n}<em></em></div><div class="v num"><span>—</span><small>${d.u}</small></div><svg class="sp" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/><polyline points=""/></svg><div class="mb"><div></div></div><div class="mm num">—</div></div>`}).join('');
+// grafik çipleri
+const COL=['#ff7a1a','#c6ccd4','#38bdf8','#22c55e','#e879f9','#facc15','#f87171','#2dd4bf','#a78bfa','#fb923c','#60a5fa','#a3e635','#f472b6','#fde047','#5eead4','#fca5a5','#93c5fd','#d9f99d'];
+const GK=['boost','rpm','map','baro','spd','tps','load','ign','lam','lamc','stft','ltft','iat','ect','oil','rail','volt','amb'];
+S.lane='auto';
+function chips(){$('chips').innerHTML=GK.map((k,x)=>`<button class="chip" data-k="${k}" aria-pressed="${S.sel.includes(k)}" style="--c:${COL[x%COL.length]}">${DEF[k].n}</button>`).join('')}
+chips();
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k,i=S.sel.indexOf(k);
+ if(i>=0)S.sel.splice(i,1);else S.sel.push(k);chips();drawG()};
+$('gAll').onclick=()=>{S.sel=[...GK];chips();drawG()};$('gNone').onclick=()=>{S.sel=[];chips();drawG()};
+$('gMode').onclick=()=>{S.lane=S.lane==='lane'?'over':'lane';$('gMode').textContent=S.lane==='lane'?'Görünüm: Şerit':'Görünüm: Üst üste';drawG()};
+
+// ---- BLE + ELM ----
+const SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+async function connect(){
+ if(!navigator.bluetooth){await ask('Bluetooth yok','Bu tarayıcı Web Bluetooth desteklemiyor. Android\'de Chrome ile, https adresten aç.');return}
+ try{
+  status('Cihaz seçiliyor…','busy');
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+  dev.addEventListener('gattserverdisconnected',()=>{S.poll=false;S.ch=null;status('Bağlantı koptu')});
+  const gs=await dev.gatt.connect();
+  let nt=null,wr=null;
+  for(const sv of await gs.getPrimaryServices()){
+   for(const c of await sv.getCharacteristics()){
+    if(!nt&&(c.properties.notify||c.properties.indicate))nt=c;
+    if(!wr&&(c.properties.write||c.properties.writeWithoutResponse))wr=c;}
+   if(nt&&wr)break;}
+  if(!nt||!wr)throw new Error('Uygun BLE karakteristiği bulunamadı');
+  await nt.startNotifications();
+  nt.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value)));
+  S.ch=nt;S.wr=wr;S.demo=false;
+  log('# Bağlandı: '+(dev.name||'?'));
+  status('ELM başlatılıyor…','busy');
+  await cmd('ATZ',3000);
+  for(const c of ['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6'])await cmd(c);
+  await obdMode();
+  await scanSup();
+  status((dev.name||'Adaptör')+' · bağlı','on');
+  try{await navigator.wakeLock?.request('screen')}catch(e){}
+  startPoll();
+ }catch(e){status('Bağlı değil');log('! '+e.message);if(e.name!=='NotFoundError')ask('Bağlantı hatası',e.message)}
+}
+function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
+ if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
+async function write(s){const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
+ if(S.wr.properties.writeWithoutResponse)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValue(c)}}
+function cmd(c,ms=1500,quiet){
+ const run=()=>new Promise(res=>{if(!S.wr)return res('NOCONN');S.buf='';
+  const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm};write(c+'\r').catch(()=>{})});
+ const p=S.q.then(run).then(r=>{if(!quiet)log('> '+c+'\n'+r);return r});S.q=p.catch(()=>{});return p}
+function bytes(r){
+ if(!r||/NO DATA|ERROR|\?|STOPPED|UNABLE|TIMEOUT|NOCONN|BUS/.test(r))return null;
+ const L=r.split(/[\r\n]+/).map(s=>s.trim().replace(/\s/g,'')).filter(s=>s&&!/SEARCHING/.test(s));
+ let h='';if(L.some(s=>/^[0-9A-F]:/.test(s))){for(const s of L){const m=s.match(/^[0-9A-F]:(.*)$/);if(m)h+=m[1]}}else h=L.join('');
+ if(!/^[0-9A-F]*$/i.test(h))return null;const o=[];for(let i=0;i+1<h.length;i+=2)o.push(parseInt(h.substr(i,2),16));return o}
+async function obdMode(){await cmd('ATCEA',800,1);await cmd('ATCRA',800,1);await cmd('ATSH7E0',800,1);S.mode='obd'}
+async function udsMode(){await cmd('ATSH6F1');await cmd('ATCEA12');await cmd('ATCRA612');S.mode='uds'}
+async function scanSup(){S.sup.clear();
+ for(const base of [0,0x20,0x40]){const pid=base.toString(16).padStart(2,'0').toUpperCase();
+  const b=bytes(await cmd('01'+pid,2000));if(!b||b[0]!==0x41)break;
+  const m=b.slice(2,6);for(let i=0;i<32;i++)if(m[i>>3]&(0x80>>(i&7)))S.sup.add((base+i+1).toString(16).padStart(2,'0').toUpperCase());
+  if(!(m[3]&1))break}
+ if(S.sup.has('24'))S.sup.delete('34');
+ log('# Desteklenen PID: '+[...S.sup].join(' '))}
+
+// ---- okuma döngüsü ----
+function store(pid,d){const p=P[pid];if(!p)return;set(p.k,p.f(d))}
+function set(k,v){S.v[k]=v;const m=S.mm[k]||(S.mm[k]={lo:v,hi:v});if(v<m.lo)m.lo=v;if(v>m.hi)m.hi=v}
+function parse01(b){if(!b||b[0]!==0x41)return false;let i=1;
+ while(i<b.length){const pid=b[i].toString(16).padStart(2,'0').toUpperCase(),p=P[pid];if(!p)break;
+  if(i+1+p.b>b.length)break;store(pid,b.slice(i+1,i+1+p.b));i+=1+p.b}return true}
+async function req(list){if(!list.length)return;
+ if(S.multi&&list.length>1){const b=bytes(await cmd('01'+list.join(''),1200,1));
+  if(parse01(b)&&b.length>2)return;S.multi=false;log('# Çoklu PID desteklenmiyor, tekli moda geçildi')}
+ for(const p of list)parse01(bytes(await cmd('01'+p,800,1)))}
+function startPoll(){if(S.poll)return;S.poll=true;S.loopP=(async()=>{let n=0;
+ while(S.poll){const fast=FAST.filter(p=>S.sup.has(p));
+  for(let i=0;i<fast.length;i+=6)await req(fast.slice(i,i+6));
+  if(n++%8===0){const sl=SLOW.filter(p=>S.sup.has(p));for(let i=0;i<sl.length;i+=6)await req(sl.slice(i,i+6))}
+  tick()}})()}
+async function stopPoll(){S.poll=false;await S.loopP}
+
+// ---- demo ----
+let demoT=null;
+function demo(){if(S.demo){S.demo=false;clearInterval(demoT);status('Bağlı değil');$('bDemo').textContent='Demo';return}
+ S.demo=true;$('bDemo').textContent='Demoyu durdur';status('Demo verisi','busy');
+ demoT=setInterval(()=>{const t=performance.now()/1000,c=(Math.sin(t*.7)+1)/2;
+  set('rpm',900+c*5800);set('map',38+c*205);set('baro',101);set('spd',Math.round(c*180));set('tps',c*100);set('load',20+c*75);
+  set('ign',28-c*22);set('iat',32+c*12);set('ect',91);set('oil',104);set('lam',1-c*.2+Math.random()*.01);set('lamc',1-c*.21);
+  set('stft',Math.sin(t*3)*3);set('ltft',1.6);set('rail',50+c*150);set('volt',14.1);set('amb',9);tick()},50)}
+
+// ---- çizim ----
+let raf=0,lastN=0,lastT=performance.now();
+function tick(){S.n++;
+ if(S.v.map!=null)set('boost',(S.v.map-(S.v.baro??101.3))/100);
+ const t=(performance.now()-S.t0)/1000,row={t};for(const k in S.v)row[k]=S.v[k];
+ S.h.push(row);while(S.h.length&&t-S.h[0].t>30)S.h.shift();
+ if(S.rec)S.rows.push(row);
+ if(!raf)raf=requestAnimationFrame(paint)}
+const fmt=(k,v)=>v==null||isNaN(v)?'—':v.toFixed(DEF[k].d).replace('.',',');
+function paint(){raf=0;const v=S.v;
+ const b=v.boost;$('gVal').textContent=fmt('boost',b);$('gMax').textContent=fmt('boost',S.mm.boost?.hi);
+ const p=b==null?0:Math.max(0,Math.min(1,(b+1)/3)),da=(p*100).toFixed(1)+' 100';$('gArc').setAttribute('stroke-dasharray',da);$('gGlow').setAttribute('stroke-dasharray',da);
+ $('gVal').className='num'+(b>=1.5?' h':b>=1.2?' w':'');
+ const rp=v.rpm||0,re=$('rpm');re.textContent=v.rpm==null?'—':Math.round(rp);re.className=rp>=6500?'h':rp>=5800?'w':'';
+ const bw=Math.min(100,rp/70);$('rpmBar').style.width=bw+'%';$('rpmBar').style.setProperty('--bw',(bw>0?10000/bw:100)+'%');
+ const h=S.h,tN=h.length?h[h.length-1].t:0;
+ for(const k of TILE){const el=$('t-'+k);if(!el)continue;const x=v[k],has=x!=null;el.classList.toggle('na',!has);if(!has)continue;
+  el.querySelector('.v span').textContent=fmt(k,x);const m=S.mm[k];el.querySelector('.mm').textContent='min '+fmt(k,m.lo)+' · maks '+fmt(k,m.hi);
+  const z=ZONE[k]?ZONE[k](x):null;el.style.setProperty('--c',z?ZC[z]:(BASE[k]||'#9aa1ac'));el.querySelector('em').textContent=z?ZT[z]:'';
+  const [lo,hi]=DEF[k].r,f=y=>(34-2-Math.max(0,Math.min(1,(y-lo)/(hi-lo)))*30).toFixed(1);
+  el.querySelector('.mb div').style.width=Math.max(0,Math.min(100,(x-lo)/(hi-lo)*100))+'%';
+  let pts='';for(const q of h){if(q[k]==null)continue;if(tN-q.t>10)continue;pts+=(100-(tN-q.t)/10*100).toFixed(1)+','+f(q[k])+' '}
+  const sv=el.querySelector('.sp');sv.lastChild.setAttribute('points',pts);
+  const fx=pts.trim().split(' ');sv.firstChild.setAttribute('points',fx.length>1?pts+fx[fx.length-1].split(',')[0]+',34 '+fx[0].split(',')[0]+',34':'')}
+ const now=performance.now();if(now-lastT>1000){$('hz').textContent=S.demo||S.poll?((S.n-lastN)*1000/(now-lastT)).toFixed(1)+' güncelleme/sn':'';lastN=S.n;lastT=now}
+ if(S.rec)$('recInfo').textContent='● Kayıt: '+S.rows.length+' satır';
+ if(!$('p-graph').hidden)drawG()}
+function drawG(){const c=$('cv'),fg=c.parentElement,n=S.sel.length,lane=S.lane==='lane'||(S.lane==='auto'&&n>4);
+ const want=lane?Math.max(260,n*64)+'px':'';if(fg.style.height!==want)fg.style.height=want;
+ const W=c.clientWidth,H=c.clientHeight;if(!W)return;const r=devicePixelRatio||1;
+ if(c.width!==Math.round(W*r)||c.height!==Math.round(H*r)){c.width=Math.round(W*r);c.height=Math.round(H*r)}
+ const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+ g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=1;for(let i=1;i<6;i++){const x=W*i/6;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+ if(!lane)for(let i=1;i<4;i++){const y=H*i/4;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const h=S.h;if(h.length<2||!n)return;const tN=h[h.length-1].t;g.font='600 13px "Plus Jakarta Sans",system-ui';
+ S.sel.forEach((k,j)=>{const col=COL[GK.indexOf(k)%COL.length],[lo,hi]=DEF[k].r;
+  const top=lane?H*j/n:0,lh=lane?H/n:H,pad=lane?6:8,y0=top+lh-pad,sc=lh-pad*2-(lane?12:0);
+  if(lane&&j){g.strokeStyle='rgba(255,255,255,.1)';g.lineWidth=1;g.beginPath();g.moveTo(0,top);g.lineTo(W,top);g.stroke()}
+  g.strokeStyle=col;g.lineWidth=lane?2:2.5;g.shadowColor=col;g.shadowBlur=8;g.beginPath();let st=false,x0=0,xl=0;
+  for(const p of h){if(p[k]==null)continue;const x=W-(tN-p.t)/30*W,y=y0-Math.max(0,Math.min(1,(p[k]-lo)/(hi-lo)))*sc;if(st)g.lineTo(x,y);else{g.moveTo(x,y);st=true;x0=x}xl=x}
+  g.stroke();g.shadowBlur=0;
+  if(st){g.lineTo(xl,top+lh);g.lineTo(x0,top+lh);g.closePath();const gr=g.createLinearGradient(0,top,0,top+lh);gr.addColorStop(0,col+'40');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.fill()}
+  const lv=h[h.length-1][k],t=DEF[k].n+' '+fmt(k,lv)+' '+DEF[k].u;g.fillStyle=col;
+  if(lane){g.fillText(t,10,top+17);const m=S.mm[k];if(m){const tt='min '+fmt(k,m.lo)+' · maks '+fmt(k,m.hi);g.fillStyle='rgba(255,255,255,.45)';g.fillText(tt,W-g.measureText(tt).width-10,top+17)}}
+  else g.fillText(t,10,20+j*18)})}
+new ResizeObserver(()=>drawG()).observe($('cv'));
+
+// ---- kayıt ----
+$('bRec').onclick=()=>{S.rec=!S.rec;if(S.rec){S.rows=[];S.t0r=performance.now()}
+ $('bRec').textContent=S.rec?'Kaydı durdur':'Kaydı başlat';if(!S.rec)$('recInfo').textContent=S.rows.length+' satır kaydedildi'};
+$('bCsv').onclick=()=>{if(!S.rows.length){ask('Kayıt yok','Önce bir kayıt al.');return}
+ const ks=['t',...new Set(S.rows.flatMap(r=>Object.keys(r)).filter(k=>k!=='t'))],t0=S.rows[0].t;
+ const csv=[ks.map(k=>k==='t'?'zaman_s':k+(DEF[k]?'_'+DEF[k].u.replace('°',''):'')).join(';'),
+  ...S.rows.map(r=>ks.map(k=>k==='t'?(r.t-t0).toFixed(3):r[k]==null?'':(+r[k]).toFixed(3)).join(';'))].join('\n');
+ const a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download=`arnor-log-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.csv`;a.click()};
+
+// ---- arıza ----
+const need=()=>{if(!S.wr){ask('Bağlı değil','Önce adaptöre bağlan.');return false}return true};
+async function withUds(fn){const was=S.poll;await stopPoll();status('DME (UDS)…','busy');
+ try{await udsMode();return await fn()}finally{await obdMode();status('Bağlı','on');if(was)startPoll()}}
+$('bRd').onclick=async()=>{if(!need())return;$('dtc').innerHTML='<p class="note">Okunuyor…</p>';
+ const r=await withUds(()=>cmd('1902FF',5000));$('dtcRaw').textContent=r;let b=bytes(r)||[];
+ let i=b.indexOf(0x59);if(i<0){const n=b.indexOf(0x7F);$('dtc').innerHTML=`<p class="note">${n>=0?'Negatif cevap, NRC 0x'+(b[n+2]||0).toString(16).toUpperCase():'Cevap çözülemedi. Ham cevabı kontrol et.'}</p>`;return}
+ const L=[];for(let j=i+3;j+3<b.length;j+=4){const code=b.slice(j,j+3).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase(),s=b[j+3];
+  const f=[s&8?'onaylı':'',s&4?'beklemede':'',s&1?'şu an aktif':''].filter(Boolean).join(', ')||'geçmiş';L.push(`<div><b>${code}</b><span class="note">durum 0x${s.toString(16).padStart(2,'0').toUpperCase()} · ${f}</span></div>`)}
+ $('dtc').innerHTML=L.length?L.join(''):'<p class="note">DME hafızasında kayıt yok.</p>'};
+$('bClr').onclick=async()=>{if(!need())return;if(!await ask('DME arızaları silinsin mi?','DME arıza hafızası tamamen temizlenir. Kontak açık, motor kapalı olsun.'))return;
+ const r=await withUds(()=>cmd('14FFFFFF',6000));const b=bytes(r)||[];
+ $('dtc').innerHTML=`<p class="note">${b.includes(0x54)?'Silindi. Kontrol için tekrar oku.':'Silme onaylanmadı. Ham cevap: '+r.replace(/</g,'&lt;')}</p>`};
+
+// ---- terminal ----
+$('fT').onsubmit=async e=>{e.preventDefault();if(!need())return;const c=$('iT').value.trim().toUpperCase();if(!c)return;$('iT').value='';
+ const was=S.poll;await stopPoll();await cmd(c,4000);if(was&&S.mode==='obd')startPoll()};
+$('bU').onclick=async()=>{if(!need())return;await stopPoll();await udsMode();log('# UDS modu: DME 0x12 (okuma durdu)')};
+$('bO').onclick=async()=>{if(!need())return;await obdMode();log('# OBD modu');startPoll()};
+
+// ---- butonlar ----
+$('bCon').onclick=connect;$('bDemo').onclick=demo;
+$('bMM').onclick=()=>{S.mm={};paint()};
+$('bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+}
+</script>
+</body>
+</html>
