@@ -264,11 +264,13 @@ $('gMode').onclick=()=>{S.lane=S.lane==='lane'?'over':'lane';$('gMode').textCont
 
 // ---- BLE + ELM ----
 const SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
-async function connect(){
+const FILT=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30].map(u=>({services:[u]})).concat(['IOS-Vlink','Android-Vlink','Vlink','V-LINK','vLinker','iCar','Vgate','OBD','ELM','Viecar','Konnwei'].map(p=>({namePrefix:p})));
+async function connect(all){
  if(!navigator.bluetooth){await ask('Bluetooth yok','Bu tarayıcı Web Bluetooth desteklemiyor. Android\'de Chrome ile, https adresten aç.');return}
  try{
   status('Cihaz seçiliyor…','busy');
-  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+  let dev;try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:SVC}:{filters:FILT,optionalServices:SVC})}
+  catch(e){if(e.name==='NotFoundError'&&!all){status('Bağlı değil');if(await ask('Adaptör listede yok muydu?','Filtresiz arama çevredeki tüm Bluetooth cihazlarını gösterir. Adaptör isimsiz görünebilir; OBD\'den çıkarıp takınca listeden kaybolan/gelen cihaz odur.'))return connect(true);return}throw e}
   dev.addEventListener('gattserverdisconnected',()=>{S.poll=false;S.ch=null;status('Bağlantı koptu')});
   const gs=await dev.gatt.connect();
   let nt=null,wr=null;
@@ -419,7 +421,7 @@ $('bU').onclick=async()=>{if(!need())return;await stopPoll();await udsMode();log
 $('bO').onclick=async()=>{if(!need())return;await obdMode();log('# OBD modu');startPoll()};
 
 // ---- butonlar ----
-$('bCon').onclick=connect;$('bDemo').onclick=demo;
+$('bCon').onclick=()=>connect(false);$('bDemo').onclick=demo;
 $('bMM').onclick=()=>{S.mm={};paint()};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
