@@ -250,14 +250,24 @@ function ask(t,b){return new Promise(r=>{$('mT').textContent=t;$('mB').textConte
 // renk ve durum bölgeleri
 const ZC={cold:'#38bdf8',ok:'#22c55e',warn:'#f5b400',hot:'#ff3b30'};
 const BASE={spd:'#60a5fa',tps:'#ff9a3c',load:'#fb923c',ign:'#c084fc',lam:'#2dd4bf',lamc:'#5eead4',stft:'#facc15',ltft:'#fde047',rail:'#38bdf8',map:'#ff7a1a',baro:'#94a3b8',amb:'#7dd3fc',maf:'#a3e635',ped:'#f97316',cat:'#f43f5e',fuel:'#eab308'};
-const ZONE={
- ect:v=>v<70?'cold':v<=105?'ok':v<=112?'warn':'hot',
- oil:v=>v<80?'cold':v<=120?'ok':v<=135?'warn':'hot',
- iat:v=>v<=45?'ok':v<=60?'warn':'hot',
- volt:v=>v<12.4?'hot':v<13?'warn':v<=14.9?'ok':'warn',
- stft:v=>Math.abs(v)<=5?'ok':Math.abs(v)<=10?'warn':'hot',
- ltft:v=>Math.abs(v)<=5?'ok':Math.abs(v)<=10?'warn':'hot'};
-const ZT={cold:'SOĞUK',ok:'',warn:'DİKKAT',hot:'YÜKSEK'};
+// N20B20A icin baslangic sinirlari: [yesil bitis, turuncu, kirmizi]. hi: yukselince, lo: dusunce kotu.
+const Z={
+ ect:{cold:70,hi:[112,118,122]},
+ oil:{cold:70,hi:[120,130,140]},
+ iat:{hi:[40,55,65]},
+ cat:{hi:[850,950,1000]},
+ map:{hi:[200,230,250]},
+ volt:{lo:[12,12.8,13.2],hi:[14.9,15.3,15.6]},
+ stft:{lo:[-12,-8,-5],hi:[5,8,12]},
+ ltft:{lo:[-12,-8,-5],hi:[5,8,12]},
+ lam:{hi:[1.03,1.06,1.1],when:()=>(S.v.load||0)>40},
+ fuel:{lo:[5,10,15]}};
+function zcol(k,v){const z=Z[k];let h=142,side='';
+ if(z&&!(z.when&&!z.when())){
+  if(z.cold!=null&&v<z.cold)return['#38bdf8','SOĞUK'];
+  if(z.hi&&v>z.hi[0]){const[g,o,r]=z.hi;h=v>=r?0:v>=o?30-30*(v-o)/(r-o):142-112*(v-g)/(o-g);side='YÜKSEK'}
+  else if(z.lo&&v<z.lo[2]){const[r,o,g]=z.lo;h=v<=r?0:v<=o?30*(v-r)/(o-r):30+112*(v-o)/(g-o);side='DÜŞÜK'}}
+ return[`hsl(${h.toFixed(0)} 85% 52%)`,h>=120?'':h<=8?side:'DİKKAT']}
 $('tiles').innerHTML=TILE.map(k=>{const d=DEF[k];return `<div class="tile na" id="t-${k}" style="--c:${BASE[k]||'#9aa1ac'}"><div class="l"><i></i>${d.n}<em></em></div><div class="v num"><span>—</span><small>${d.u}</small></div><svg class="sp" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/><polyline points=""/></svg><div class="mb"><div></div></div><div class="mm num">—</div></div>`}).join('');
 // grafik çipleri
 const COL=['#ff7a1a','#c6ccd4','#38bdf8','#22c55e','#e879f9','#facc15','#f87171','#2dd4bf','#a78bfa','#fb923c','#60a5fa','#a3e635','#f472b6','#fde047','#5eead4','#fca5a5','#93c5fd','#d9f99d'];
@@ -378,7 +388,7 @@ function paint(){raf=0;const v=S.v;
  const h=S.h,tN=h.length?h[h.length-1].t:0;
  for(const k of TILE){const el=$('t-'+k);if(!el)continue;const x=v[k],has=x!=null;el.classList.toggle('na',!has);if(!has)continue;
   el.querySelector('.v span').textContent=fmt(k,x);const m=S.mm[k];el.querySelector('.mm').textContent='min '+fmt(k,m.lo)+' · maks '+fmt(k,m.hi);
-  const z=ZONE[k]?ZONE[k](x):null;el.style.setProperty('--c',z?ZC[z]:(BASE[k]||'#9aa1ac'));el.querySelector('em').textContent=z?ZT[z]:'';
+  const [zc,zl]=zcol(k,x);el.style.setProperty('--c',zc);el.querySelector('em').textContent=zl;
   const [lo,hi]=DEF[k].r,f=y=>(34-2-Math.max(0,Math.min(1,(y-lo)/(hi-lo)))*30).toFixed(1);
   el.querySelector('.mb div').style.width=Math.max(0,Math.min(100,(x-lo)/(hi-lo)*100))+'%';
   let pts='';for(const q of h){if(q[k]==null)continue;if(tN-q.t>10)continue;pts+=(100-(tN-q.t)/10*100).toFixed(1)+','+f(q[k])+' '}
