@@ -155,8 +155,12 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
 .modal .card{max-width:420px;background:#1b1e24}
 </style>
 <section id="p-diag" hidden>
-  <h2>DME arıza hafızası</h2>
-  <p class="note">UDS üzerinden DME (adres 0x12) okunur: ATSH6F1, ATCEA12, ATCRA612. Kodlar ISTA'daki gibi 6 haneli hex olarak gösterilir.</p>
+  <h2>OBD arıza kodları</h2>
+  <p class="note">Motorla ilgili standart P-kodları: kayıtlı ve bekleyen.</p>
+  <div class="row"><button id="bOr" class="pri">OBD kodlarını oku</button><button id="bOc">OBD kodlarını sil</button></div>
+  <div class="dtc" id="odtc"></div>
+  <h2 style="margin-top:32px">BMW DME hafızası</h2>
+  <p class="note">ISTA'daki 6 haneli BMW kodları UDS ile okunur (DME 0x12). Vgate BLE adaptörü bu kanala ulaşamıyor; ESP32 ile aktif olacak.</p>
   <div class="row"><button id="bRd" class="pri">Arızaları oku</button><button id="bClr">Arızaları sil</button></div>
   <div class="dtc" id="dtc"></div>
   <details style="margin-top:14px"><summary class="note">Ham cevap</summary><pre id="dtcRaw"></pre></details>
@@ -213,12 +217,16 @@ const P={
  '07':{k:'ltft',n:'LTFT',u:'%',b:1,f:d=>(d[0]-128)*100/128,d:1,r:[-25,25]},
  '23':{k:'rail',n:'Ray basıncı',u:'bar',b:2,f:d=>(d[0]*256+d[1])/10,d:0,r:[0,250]},
  '42':{k:'volt',n:'Voltaj',u:'V',b:2,f:d=>(d[0]*256+d[1])/1000,d:2,r:[10,15]},
- '46':{k:'amb',n:'Dış hava',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[-20,50]}
+ '46':{k:'amb',n:'Dış hava',u:'°C',b:1,f:d=>d[0]-40,d:0,r:[-20,50]},
+ '10':{k:'maf',n:'Hava debisi',u:'g/s',b:2,f:d=>(d[0]*256+d[1])/100,d:1,r:[0,200]},
+ '49':{k:'ped',n:'Gaz pedalı',u:'%',b:1,f:d=>d[0]*100/255,d:0,r:[0,100]},
+ '3C':{k:'cat',n:'Katalizör',u:'°C',b:2,f:d=>(d[0]*256+d[1])/10-40,d:0,r:[0,1000]},
+ '2F':{k:'fuel',n:'Yakıt seviyesi',u:'%',b:1,f:d=>d[0]*100/255,d:0,r:[0,100]}
 };
 const BOOST={k:'boost',n:'Boost',u:'bar',d:2,r:[-1,2]};
-const FAST=['0C','0B','0D','11','0E','04'];
-const SLOW=['0F','05','5C','24','34','44','06','07','23','42','33','46'];
-const TILE=['spd','tps','load','ign','iat','ect','oil','lam','lamc','stft','ltft','rail','volt','map','baro','amb'];
+const FAST=['0C','0B','0D','11','0E','04','10','49'];
+const SLOW=['0F','05','5C','24','34','44','06','07','23','42','33','46','3C','2F'];
+const TILE=['spd','ped','tps','load','maf','ign','iat','ect','oil','lam','lamc','stft','ltft','rail','cat','volt','map','baro','fuel','amb'];
 const DEF={};for(const p in P)DEF[P[p].k]=P[p];DEF.boost=BOOST;
 
 const S={ch:null,wr:null,buf:'',pend:null,q:Promise.resolve(),poll:false,loopP:null,demo:false,
@@ -241,7 +249,7 @@ function ask(t,b){return new Promise(r=>{$('mT').textContent=t;$('mB').textConte
 // karolar
 // renk ve durum bölgeleri
 const ZC={cold:'#38bdf8',ok:'#22c55e',warn:'#f5b400',hot:'#ff3b30'};
-const BASE={spd:'#60a5fa',tps:'#ff9a3c',load:'#fb923c',ign:'#c084fc',lam:'#2dd4bf',lamc:'#5eead4',stft:'#facc15',ltft:'#fde047',rail:'#38bdf8',map:'#ff7a1a',baro:'#94a3b8',amb:'#7dd3fc'};
+const BASE={spd:'#60a5fa',tps:'#ff9a3c',load:'#fb923c',ign:'#c084fc',lam:'#2dd4bf',lamc:'#5eead4',stft:'#facc15',ltft:'#fde047',rail:'#38bdf8',map:'#ff7a1a',baro:'#94a3b8',amb:'#7dd3fc',maf:'#a3e635',ped:'#f97316',cat:'#f43f5e',fuel:'#eab308'};
 const ZONE={
  ect:v=>v<70?'cold':v<=105?'ok':v<=112?'warn':'hot',
  oil:v=>v<80?'cold':v<=120?'ok':v<=135?'warn':'hot',
@@ -253,9 +261,9 @@ const ZT={cold:'SOĞUK',ok:'',warn:'DİKKAT',hot:'YÜKSEK'};
 $('tiles').innerHTML=TILE.map(k=>{const d=DEF[k];return `<div class="tile na" id="t-${k}" style="--c:${BASE[k]||'#9aa1ac'}"><div class="l"><i></i>${d.n}<em></em></div><div class="v num"><span>—</span><small>${d.u}</small></div><svg class="sp" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/><polyline points=""/></svg><div class="mb"><div></div></div><div class="mm num">—</div></div>`}).join('');
 // grafik çipleri
 const COL=['#ff7a1a','#c6ccd4','#38bdf8','#22c55e','#e879f9','#facc15','#f87171','#2dd4bf','#a78bfa','#fb923c','#60a5fa','#a3e635','#f472b6','#fde047','#5eead4','#fca5a5','#93c5fd','#d9f99d'];
-const GK=['boost','rpm','map','baro','spd','tps','load','ign','lam','lamc','stft','ltft','iat','ect','oil','rail','volt','amb'];
+const GK=['boost','rpm','map','baro','spd','ped','tps','load','maf','ign','lam','lamc','stft','ltft','iat','ect','oil','rail','cat','volt','fuel','amb'];
 S.lane='auto';
-function chips(){$('chips').innerHTML=GK.map((k,x)=>`<button class="chip" data-k="${k}" aria-pressed="${S.sel.includes(k)}" style="--c:${COL[x%COL.length]}">${DEF[k].n}</button>`).join('')}
+function chips(){$('chips').innerHTML=GK.map((k,x)=>`<button class="chip" data-k="${k}" aria-pressed="${S.sel.includes(k)}" style="--c:${COL[x%COL.length]}">${DEF[k].n}</button>`).join('');if(S.sup&&S.sup.size)applySup()}
 chips();
 $('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k,i=S.sel.indexOf(k);
  if(i>=0)S.sel.splice(i,1);else S.sel.push(k);chips();drawG()};
@@ -321,7 +329,10 @@ async function scanSup(){S.sup.clear();
   const m=b.slice(2,6);for(let i=0;i<32;i++)if(m[i>>3]&(0x80>>(i&7)))S.sup.add((base+i+1).toString(16).padStart(2,'0').toUpperCase());
   if(!(m[3]&1))break}
  if(S.sup.has('24'))S.sup.delete('34');
- log('# Desteklenen PID: '+[...S.sup].join(' '))}
+ log('# Desteklenen PID: '+[...S.sup].join(' '));applySup()}
+function applySup(){const ks=new Set([...S.sup].map(p=>P[p]&&P[p].k).filter(Boolean));if(ks.has('map'))ks.add('boost');
+ for(const k of TILE){const el=$('t-'+k);if(el)el.hidden=S.sup.size>0&&!ks.has(k)}
+ for(const b of document.querySelectorAll('.chip'))b.hidden=S.sup.size>0&&!ks.has(b.dataset.k)&&b.dataset.k!=='rpm'}
 
 // ---- okuma döngüsü ----
 function store(pid,d){const p=P[pid];if(!p)return;set(p.k,p.f(d))}
@@ -347,7 +358,7 @@ function demo(){if(S.demo){S.demo=false;clearInterval(demoT);status('Bağlı de�
  demoT=setInterval(()=>{const t=performance.now()/1000,c=(Math.sin(t*.7)+1)/2;
   set('rpm',900+c*5800);set('map',38+c*205);set('baro',101);set('spd',Math.round(c*180));set('tps',c*100);set('load',20+c*75);
   set('ign',28-c*22);set('iat',32+c*12);set('ect',91);set('oil',104);set('lam',1-c*.2+Math.random()*.01);set('lamc',1-c*.21);
-  set('stft',Math.sin(t*3)*3);set('ltft',1.6);set('rail',50+c*150);set('volt',14.1);set('amb',9);tick()},50)}
+  set('stft',Math.sin(t*3)*3);set('ltft',1.6);set('rail',50+c*150);set('volt',14.1);set('amb',9);set('maf',3+c*140);set('ped',c*100);set('cat',520+c*300);set('fuel',62);tick()},50)}
 
 // ---- çizim ----
 let raf=0,lastN=0,lastT=performance.now();
@@ -410,6 +421,16 @@ $('bCsv').onclick=()=>{if(!S.rows.length){ask('Kayıt yok','Önce bir kayıt al.
 const need=()=>{if(!S.wr){ask('Bağlı değil','Önce adaptöre bağlan.');return false}return true};
 async function withUds(fn){const was=S.poll;await stopPoll();status('DME (UDS)…','busy');
  try{await udsMode();return await fn()}finally{await obdMode();status('Bağlı','on');if(was)startPoll()}}
+const dcode=(a,b)=>'PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+b.toString(16).padStart(2,'0').toUpperCase();
+async function readObd(m){const b=bytes(await cmd(m,4000))||[];const i=b.indexOf(parseInt(m,16)+0x40);if(i<0)return null;const o=[];for(let j=i+2;j+1<b.length;j+=2)if(b[j]||b[j+1])o.push(dcode(b[j],b[j+1]));return o}
+async function withObd(fn){const was=S.poll;await stopPoll();try{return await fn()}finally{if(was)startPoll()}}
+$('bOr').onclick=async()=>{if(!need())return;$('odtc').innerHTML='<p class="note">Okunuyor…</p>';
+ const [a,p]=await withObd(async()=>[await readObd('03'),await readObd('07')]);
+ if(a==null&&p==null){$('odtc').innerHTML='<p class="note">Cevap alınamadı. Kontak açık mı?</p>';return}
+ const L=[...(a||[]).map(c=>[c,'kayıtlı']),...(p||[]).filter(c=>!(a||[]).includes(c)).map(c=>[c,'bekleyen'])];
+ $('odtc').innerHTML=L.length?L.map(([c,t])=>`<div><b>${c}</b><span class="note">${t}</span></div>`).join(''):'<p class="note">Kayıtlı ya da bekleyen OBD kodu yok.</p>'};
+$('bOc').onclick=async()=>{if(!need())return;if(!await ask('OBD kodları silinsin mi?','Motor arıza lambası söner, kayıtlı kodlar ve hazırlık testleri sıfırlanır. Kontak açık, motor kapalı olsun.'))return;
+ const b=await withObd(async()=>bytes(await cmd('04',5000))||[]);$('odtc').innerHTML=`<p class="note">${b.includes(0x44)?'Silindi. Kontrol için tekrar oku.':'Silme onaylanmadı.'}</p>`};
 $('bRd').onclick=async()=>{if(!need())return;$('dtc').innerHTML='<p class="note">Okunuyor…</p>';
  const r=await withUds(()=>cmd('1902FF',5000));$('dtcRaw').textContent=r;let b=bytes(r)||[];
  let i=b.indexOf(0x59);if(i<0){const n=b.indexOf(0x7F);$('dtc').innerHTML=`<p class="note">${n>=0?'Negatif cevap, NRC 0x'+(b[n+2]||0).toString(16).toUpperCase():'Cevap çözülemedi. Ham cevabı kontrol et.'}</p>`;return}
@@ -422,9 +443,9 @@ $('bClr').onclick=async()=>{if(!need())return;if(!await ask('DME arızaları sil
 
 // ---- terminal ----
 $('fT').onsubmit=async e=>{e.preventDefault();if(!need())return;const c=$('iT').value.trim().toUpperCase();if(!c)return;$('iT').value='';
- const was=S.poll;await stopPoll();await cmd(c,4000);if(was&&S.mode==='obd')startPoll()};
+ if(S.poll){await stopPoll();log('# Canlı okuma durdu. Devam için OBD modu.')}await cmd(c,4000)};
 $('bU').onclick=async()=>{if(!need())return;await stopPoll();await udsMode();log('# UDS modu: DME 0x12 (okuma durdu)')};
-$('bO').onclick=async()=>{if(!need())return;await obdMode();log('# OBD modu');startPoll()};
+$('bO').onclick=async()=>{if(!need())return;await stopPoll();for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6'])await cmd(c,1500,1);await obdMode();log('# OBD modu: ayarlar sıfırlandı, canlı okuma başladı');startPoll()};
 
 // ---- butonlar ----
 $('bCon').onclick=()=>connect(false);$('bDemo').onclick=demo;
