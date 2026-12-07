@@ -294,6 +294,7 @@ async function connect(all){
   await scanSup();
   status((dev.name||'Adaptör')+' · bağlı','on');
   try{await navigator.wakeLock?.request('screen')}catch(e){}
+  if(!S.sup.size)log('# DME PID listesi gelmedi. Kontak açık mı? Terminalde ATSH7DF ve 0100 dene.');
   startPoll();
  }catch(e){status('Bağlı değil');log('! '+e.message);if(e.name!=='NotFoundError')ask('Bağlantı hatası',e.message)}
 }
@@ -310,9 +311,11 @@ function bytes(r){
  const L=r.split(/[\r\n]+/).map(s=>s.trim().replace(/\s/g,'')).filter(s=>s&&!/SEARCHING/.test(s));
  let h='';if(L.some(s=>/^[0-9A-F]:/.test(s))){for(const s of L){const m=s.match(/^[0-9A-F]:(.*)$/);if(m)h+=m[1]}}else h=L.join('');
  if(!/^[0-9A-F]*$/i.test(h))return null;const o=[];for(let i=0;i+1<h.length;i+=2)o.push(parseInt(h.substr(i,2),16));return o}
-async function obdMode(){await cmd('ATCEA',800,1);await cmd('ATCRA',800,1);await cmd('ATSH7E0',800,1);S.mode='obd'}
+async function obdMode(){const h=S.hdr||'7DF';await cmd('ATCEA',800,1);await cmd(h==='7DF'?'ATCRA7E8':'ATCRA',800,1);await cmd('ATSH'+h,800,1);S.mode='obd'}
 async function udsMode(){await cmd('ATSH6F1');await cmd('ATCEA12');await cmd('ATCRA612');S.mode='uds'}
 async function scanSup(){S.sup.clear();
+ for(const h of [S.hdr||'7DF',(S.hdr||'7DF')==='7DF'?'7E0':'7DF']){if(h!==(S.hdr||'7DF')){S.hdr=h;await obdMode();log('# '+h+' ile deneniyor')}
+  const t=bytes(await cmd('0100',2500));if(t&&t[0]===0x41)break}
  for(const base of [0,0x20,0x40]){const pid=base.toString(16).padStart(2,'0').toUpperCase();
   const b=bytes(await cmd('01'+pid,2000));if(!b||b[0]!==0x41)break;
   const m=b.slice(2,6);for(let i=0;i<32;i++)if(m[i>>3]&(0x80>>(i&7)))S.sup.add((base+i+1).toString(16).padStart(2,'0').toUpperCase());
@@ -334,7 +337,7 @@ function startPoll(){if(S.poll)return;S.poll=true;S.loopP=(async()=>{let n=0;
  while(S.poll){const fast=FAST.filter(p=>S.sup.has(p));
   for(let i=0;i<fast.length;i+=6)await req(fast.slice(i,i+6));
   if(n++%8===0){const sl=SLOW.filter(p=>S.sup.has(p));for(let i=0;i<sl.length;i+=6)await req(sl.slice(i,i+6))}
-  tick()}})()}
+  tick();await new Promise(r=>setTimeout(r,fast.length?0:500))}})()}
 async function stopPoll(){S.poll=false;await S.loopP}
 
 // ---- demo ----
