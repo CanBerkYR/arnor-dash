@@ -273,21 +273,24 @@ async function connect(all){
   catch(e){if(e.name==='NotFoundError'&&!all){status('Bağlı değil');if(await ask('Adaptör listede yok muydu?','Filtresiz arama çevredeki tüm Bluetooth cihazlarını gösterir. Adaptör isimsiz görünebilir; OBD\'den çıkarıp takınca listeden kaybolan/gelen cihaz odur.'))return connect(true);return}throw e}
   dev.addEventListener('gattserverdisconnected',()=>{S.poll=false;S.ch=null;status('Bağlantı koptu')});
   const gs=await dev.gatt.connect();
-  let nt=null,wr=null;
-  for(const sv of await gs.getPrimaryServices()){
-   for(const c of await sv.getCharacteristics()){
-    if(!nt&&(c.properties.notify||c.properties.indicate))nt=c;
-    if(!wr&&(c.properties.write||c.properties.writeWithoutResponse))wr=c;}
-   if(nt&&wr)break;}
-  if(!nt||!wr)throw new Error('Uygun BLE karakteristiği bulunamadı');
-  await nt.startNotifications();
-  nt.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value)));
-  S.ch=nt;S.wr=wr;S.demo=false;
+  const cand=[],sh=u=>u.slice(4,8);
+  for(const sv of await gs.getPrimaryServices()){const cs=await sv.getCharacteristics();
+   log('# Servis '+sh(sv.uuid)+': '+cs.map(c=>sh(c.uuid)+'['+(c.properties.notify?'N':'')+(c.properties.indicate?'I':'')+(c.properties.write?'W':'')+(c.properties.writeWithoutResponse?'w':'')+']').join(' '));
+   const ns=cs.filter(c=>c.properties.notify||c.properties.indicate),ws=cs.filter(c=>c.properties.write||c.properties.writeWithoutResponse);
+   for(const n of ns)for(const w of ws){if(w.properties.writeWithoutResponse)cand.push([n,w,1]);if(w.properties.write)cand.push([n,w,0])}}
+  if(!cand.length)throw new Error('Uygun BLE karakteristiği bulunamadı');
+  S.demo=false;let ok=false;const hd=e=>onData(dec.decode(e.target.value));
+  for(const [n,w,m] of cand){
+   try{await n.startNotifications()}catch(e){continue}
+   n.addEventListener('characteristicvaluechanged',hd);S.ch=n;S.wr=w;S.wm=m;
+   status('Adaptör aranıyor… '+sh(n.uuid)+'/'+sh(w.uuid),'busy');
+   const r=await cmd('ATI',2000);
+   if(r&&r!=='TIMEOUT'&&r!=='NOCONN'){ok=true;log('# Kanal: notify '+sh(n.uuid)+' / write '+sh(w.uuid)+(m?' (yanıtsız)':' (yanıtlı)'));break}
+   n.removeEventListener('characteristicvaluechanged',hd);try{await n.stopNotifications()}catch(e){}}
+  if(!ok)throw new Error('Adaptör komutlara cevap vermiyor. Terminal sayfasının ekran görüntüsünü gönder.');
   log('# Bağlandı: '+(dev.name||'?'));
-  status('ELM başlatılıyor…','busy');
-  await cmd('ATZ',3000);
-  for(const c of ['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6'])await cmd(c);
-  await obdMode();
+  for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
+  status('PID taranıyor…','busy');await obdMode();
   await scanSup();
   status((dev.name||'Adaptör')+' · bağlı','on');
   try{await navigator.wakeLock?.request('screen')}catch(e){}
@@ -297,7 +300,7 @@ async function connect(all){
 function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
  if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
 async function write(s){const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
- if(S.wr.properties.writeWithoutResponse)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValue(c)}}
+ if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
  const run=()=>new Promise(res=>{if(!S.wr)return res('NOCONN');S.buf='';
   const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm};write(c+'\r').catch(()=>{})});
