@@ -294,9 +294,10 @@ const FILT=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30].map(u=>({services:[u]})).concat(
 async function connect(all){
  if(!navigator.bluetooth){await ask('Bluetooth yok','Bu tarayıcı Web Bluetooth desteklemiyor. Android\'de Chrome ile, https adresten aç.');return}
  try{
+  if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){await ask('Bluetooth kullanılamıyor','Bu cihazdaki Chrome Bluetooth donanımına erişemiyor. Bluetooth açık mı? Açıksa cihazın Bluetooth modülü uygulamalara BLE erişimi vermiyor demektir.');return}
   status('Cihaz seçiliyor…','busy');
   let dev;try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:SVC}:{filters:FILT,optionalServices:SVC})}
-  catch(e){if(e.name==='NotFoundError'&&!all){status('Bağlı değil');if(await ask('Adaptör listede yok muydu?','Filtresiz arama çevredeki tüm Bluetooth cihazlarını gösterir. Adaptör isimsiz görünebilir; OBD\'den çıkarıp takınca listeden kaybolan/gelen cihaz odur.'))return connect(true);return}throw e}
+  catch(e){if(e.name==='NotFoundError'&&!all&&/cancel/i.test(e.message)){status('Bağlı değil');if(await ask('Adaptör listede yok muydu?','Filtresiz arama çevredeki tüm Bluetooth cihazlarını gösterir. Adaptör isimsiz görünebilir; OBD\'den çıkarıp takınca listeden kaybolan/gelen cihaz odur.'))return connect(true);return}throw e}
   dev.addEventListener('gattserverdisconnected',()=>{S.poll=false;S.ch=null;status('Bağlantı koptu')});
   const gs=await dev.gatt.connect();
   const cand=[],sh=u=>u.slice(4,8);
@@ -322,7 +323,7 @@ async function connect(all){
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   if(!S.sup.size)log('# DME PID listesi gelmedi. Kontak açık mı? Terminalde ATSH7DF ve 0100 dene.');
   startPoll();
- }catch(e){status('Bağlı değil');log('! '+e.message);if(e.name!=='NotFoundError')ask('Bağlantı hatası',e.message)}
+ }catch(e){status('Bağlı değil');log('! '+e.message);if(!/cancel/i.test(e.message))ask('Bağlantı hatası',e.message+' ('+e.name+')')}
 }
 function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
  if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
