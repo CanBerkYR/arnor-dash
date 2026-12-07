@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#121418">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Mr+Dafoe&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
 <title>Arnor Dash</title>
 <style>
@@ -33,7 +33,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-a
 .brand img{width:38px;height:38px;flex:none;border-radius:9px}
 .brand div{line-height:1.05}.brand strong{font-weight:800;font-size:18px;letter-spacing:.06em}.brand small{display:block;font-size:12px;color:var(--mu);font-weight:600}
 .brand small b{color:var(--ac)}
-.brand .sig{font-family:'Mr Dafoe',cursive;font-weight:400;font-size:19px;letter-spacing:.01em;margin-inline-start:2px;line-height:.9;text-transform:none;text-shadow:0 0 12px rgba(255,122,26,.35)}
+.brand .sig{font-family:'Great Vibes',cursive;font-weight:400;font-size:22px;letter-spacing:.01em;margin-inline-start:2px;line-height:.9;text-transform:none;text-shadow:0 0 12px rgba(255,122,26,.35)}
 .brand small{font-size:10.5px;letter-spacing:.04em;text-transform:lowercase}
 #st{font-size:14px;color:var(--mu);display:flex;align-items:center;gap:8px}
 #st i{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block}
@@ -97,6 +97,11 @@ h2{font-size:22px;margin:0 0 14px}
 .tile .mm{font-size:12px;color:var(--mu)}
 .tile.na{opacity:.35}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.tiles.edit .tile{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;animation:wig .5s ease-in-out infinite alternate}
+.tiles.edit .tile:nth-child(2n){animation-delay:-.25s}
+.tiles .tile.drag{animation:none;z-index:5;cursor:grabbing;box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 0 2px var(--ac);transition:none}
+@keyframes wig{from{rotate:-.6deg}to{rotate:.6deg}}
+button.on{border-color:var(--ac);color:#fff;background:rgba(255,122,26,.25)}
 @media(max-width:700px){.top{grid-template-columns:1fr}}
 </style>
 <section id="p-live">
@@ -123,7 +128,8 @@ h2{font-size:22px;margin:0 0 14px}
     </div>
   </div>
   <div class="tiles" id="tiles"></div>
-  <div class="row"><button id="bMM">Min/maks sıfırla</button><span class="note" id="hz"></span></div>
+  <div class="row"><button id="bMM">Min/maks sıfırla</button><button id="bEd">Sırayı düzenle</button><button id="bRs" hidden>Varsayılan sıra</button><span class="note" id="hz"></span></div>
+  <p class="note" id="edNote" hidden>Karoyu basılı tutup sürükle, istediğin yere bırak. Bitince "Bitti"ye bas; sıra bu cihazda kaydedilir.</p>
 </section>
 
 <style>
@@ -462,6 +468,20 @@ $('bO').onclick=async()=>{if(!need())return;await stopPoll();for(const c of ['AT
 // ---- butonlar ----
 $('bCon').onclick=()=>connect(false);$('bDemo').onclick=demo;
 $('bMM').onclick=()=>{S.mm={};paint()};
+// ---- karo sırası (sürükle-bırak) ----
+const TG=$('tiles'),OK='arnor-sira';
+try{const o=JSON.parse(localStorage.getItem(OK)||'[]');for(const k of o){const el=$('t-'+k);if(el)TG.appendChild(el)}for(const k of TILE){const el=$('t-'+k);if(el&&!o.includes(k))TG.appendChild(el)}}catch(e){}
+const saveOrd=()=>{try{localStorage.setItem(OK,JSON.stringify([...TG.children].map(t=>t.id.slice(2))))}catch(e){}};
+$('bEd').onclick=()=>{const on=!TG.classList.contains('edit');TG.classList.toggle('edit',on);$('bEd').classList.toggle('on',on);$('bEd').textContent=on?'Bitti':'Sırayı düzenle';$('bRs').hidden=!on;$('edNote').hidden=!on;if(!on)saveOrd()};
+$('bRs').onclick=()=>{for(const k of TILE){const el=$('t-'+k);if(el)TG.appendChild(el)}saveOrd()};
+let dg=null;
+TG.addEventListener('pointerdown',e=>{if(!TG.classList.contains('edit'))return;const t=e.target.closest('.tile');if(!t)return;e.preventDefault();dg={t,x:e.clientX,y:e.clientY};t.classList.add('drag')});
+document.addEventListener('pointermove',e=>{if(!dg)return;e.preventDefault();const t=dg.t;t.style.pointerEvents='none';
+ const o=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
+ if(o&&o!==t&&o.parentNode===TG){const a=[...TG.children],b0=t.getBoundingClientRect();if(a.indexOf(t)<a.indexOf(o))o.after(t);else o.before(t);const b1=t.getBoundingClientRect();dg.x+=b1.left-b0.left;dg.y+=b1.top-b0.top}
+ t.style.transform=`translate(${e.clientX-dg.x}px,${e.clientY-dg.y}px)`},{passive:false});
+const endDg=()=>{if(!dg)return;const t=dg.t;t.style.transform='';t.style.pointerEvents='';t.classList.remove('drag');dg=null;saveOrd()};
+document.addEventListener('pointerup',endDg);document.addEventListener('pointercancel',endDg);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 }
