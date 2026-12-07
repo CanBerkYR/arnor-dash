@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#121418">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
 <title>Arnor Dash</title>
 <style>
 /* VOICE: Arnor Garage atölye kimliği, premium ve teknik
@@ -420,6 +421,7 @@ $('bO').onclick=async()=>{if(!need())return;await obdMode();log('# OBD modu');st
 // ---- butonlar ----
 $('bCon').onclick=connect;$('bDemo').onclick=demo;
 $('bMM').onclick=()=>{S.mm={};paint()};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 }
 </script>
