@@ -1,0 +1,60 @@
+name: APK derle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Android projesini ac
+        run: base64 -d android.b64 | tar xz
+
+      - name: Uygulama dosyalarini ve ikonu kopyala
+        run: |
+          A=android/app/src/main
+          mkdir -p $A/assets/www $A/res/drawable-nodpi $A/res/mipmap-xxxhdpi ~/.android
+          cp index.html icon.svg manifest.webmanifest $A/assets/www/
+          python3 - <<'PY'
+          import re, base64
+          s = open('icon.svg').read()
+          b = base64.b64decode(re.search(r'base64,([A-Za-z0-9+/=]+)', s).group(1))
+          for p in ['android/app/src/main/res/drawable-nodpi/logo.webp',
+                    'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp']:
+              open(p, 'wb').write(b)
+          PY
+          base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore
+
+      - name: Derle
+        run: gradle -p android assembleRelease --stacktrace
+
+      - name: APK adini duzelt
+        run: cp android/app/build/outputs/apk/release/app-release.apk arnor-dash.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arnor-dash-apk
+          path: arnor-dash.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Arnor Dash 1.${{ github.run_number }}
+          files: arnor-dash.apk
+          make_latest: true
