@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arnor ESP32 · Yazılım yükle</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;800&family=Satisfy&display=swap">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+:root{color-scheme:dark;--ac:#ff7a1a;--mu:#9aa1ac;--ln:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;color:#eef0f3;font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;background:radial-gradient(900px 500px at 90% -10%,rgba(255,122,26,.12),transparent 60%),linear-gradient(160deg,#16191e,#0e1013 70%) fixed;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) 18px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.brand img{width:42px;height:42px;border-radius:10px}
+.brand strong{letter-spacing:.06em;display:block}.brand small{color:var(--mu);font-size:11px}.brand b{font-family:Satisfy,cursive;font-weight:400;color:var(--ac);font-size:17px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 10px;font-weight:800}h1 em{font-style:normal;color:var(--ac)}
+p{color:#c9ced6}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--ln);border-radius:16px;padding:18px 20px;margin:16px 0}
+ol{margin:0;padding-left:20px}li{margin:8px 0}
+code,.mono{font-family:"JetBrains Mono",monospace;font-size:14px;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
+.go{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+esp-web-install-button button,.btn{background:var(--ac);color:#121418;border:0;border-radius:12px;padding:14px 22px;font:800 16px "Plus Jakarta Sans",sans-serif;cursor:pointer}
+.warn{border-color:rgba(255,122,26,.45)}
+.mu{color:var(--mu);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}td{padding:6px 4px;border-bottom:1px dashed rgba(255,255,255,.08)}td:first-child{color:var(--mu);width:42%}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="icon.svg" alt=""><div><strong>ARNOR GARAGE</strong><small>designed by <b>Can Berk Yarar</b></small></div></div>
+  <h1>ESP32 OBD modülüne <em>yazılım yükle</em></h1>
+  <p>Bilgisayarda Chrome ya da Edge ile aç. ESP32'yi USB ile tak, butona bas, portu seç. Yaklaşık 1 dakika sürer.</p>
+
+  <div class="card go">
+    <esp-web-install-button manifest="fw/manifest.json">
+      <button slot="activate">Yazılımı yükle</button>
+      <span slot="unsupported">Bu tarayıcı USB yüklemeyi desteklemiyor. Bilgisayarda Chrome ya da Edge kullan.</span>
+      <span slot="not-allowed">Sayfa https üzerinden açılmalı.</span>
+    </esp-web-install-button>
+    <span class="mu" id="ver">Sürüm bilgisi yükleniyor…</span>
+  </div>
+
+  <div class="card">
+    <ol>
+      <li>ESP32-S3 kartını <b>araçtan ayırıp</b> USB-C kabloyla bilgisayara tak. Kartta iki USB-C varsa <b>"COM"</b> yazana tak.</li>
+      <li><b>Yazılımı yükle</b>'ye bas, listeden kartın portunu seç (genelde "USB Single Serial", "CH343" ya da "USB JTAG/serial debug unit").</li>
+      <li>"Cihazı sil" sorusuna <b>evet</b> de (ilk kurulumda), <b>Install</b>'a bas ve bitmesini bekle.</li>
+      <li>Bağlantı kurulamazsa: kartta <b>BOOT</b> tuşunu basılı tut, <b>RST</b>'ye bir kez bas, BOOT'u bırak ve tekrar dene.</li>
+      <li>Bitince "Logs &amp; Console" ile kartın mesajlarını görebilirsin: <span class="mono">[CAN] hazir (500k)</span>, <span class="mono">[WiFi] Arnor-Dash 192.168.4.1:35000</span>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <table>
+      <tr><td>WiFi ağı</td><td class="mono">Arnor-Dash</td></tr>
+      <tr><td>WiFi şifresi</td><td class="mono">arnordash</td></tr>
+      <tr><td>Uygulamada seçilecek</td><td>Arnor ESP32 (WiFi · 192.168.4.1:35000)</td></tr>
+      <tr><td>Bluetooth adı</td><td class="mono">Arnor-OBD</td></tr>
+      <tr><td>CAN pinleri</td><td>CTX → GPIO 5 · CRX → GPIO 4</td></tr>
+      <tr><td>Uyku</td><td>İstemci yok ve CAN 2 dk sessizse uyur; CAN hareketiyle ya da 60 sn'de bir uyanır. Kapatmak: Terminal'de <span class="mono">ATZSLEEP0</span></td></tr>
+      <tr><td>Durum bilgisi</td><td>Terminal'de <span class="mono">ATZINFO</span></td></tr>
+    </table>
+  </div>
+
+  <div class="card warn"><b style="color:var(--ac)">İlk araç testi:</b> Kontak açık, motor kapalı. Uygulamada Terminal'de <span class="mono">ATMA</span> yaz: hatta trafik varsa satırlar akar, durdurmak için herhangi bir komut gönder. Sonra <span class="mono">0100</span> ile motor beynine sor.</div>
+</main>
+<script>
+fetch('fw/manifest.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{document.getElementById('ver').textContent='Sürüm '+m.version}).catch(()=>{document.getElementById('ver').textContent='Yazılım henüz derlenmedi.'});
+</script>
+</body>
+</html>
