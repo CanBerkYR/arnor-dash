@@ -161,6 +161,7 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:9}
 .modal[hidden]{display:none}
 .modal .card{max-width:420px;background:#1b1e24}
+.sel{background:#1b1e24;color:inherit;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:8px 10px;font:inherit}
 .pkl{display:grid;gap:8px;max-height:52vh;overflow:auto;margin:12px 0}.pkl button{display:block;width:100%;text-align:left;padding:10px 12px}.pkl button b{display:block;font-size:15px}.pkl button small{color:var(--mu,#9aa1ac);font-size:12px}.pkl .last{border-color:#ff7a1a}
 </style>
 <section id="p-diag" hidden>
@@ -168,8 +169,11 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
   <p class="note">Motorla ilgili standart P-kodları: kayıtlı ve bekleyen.</p>
   <div class="row"><button id="bOr" class="pri">OBD kodlarını oku</button><button id="bOc">OBD kodlarını sil</button></div>
   <div class="dtc" id="odtc"></div>
-  <h2 style="margin-top:32px">BMW DME hafızası</h2>
-  <p class="note">ISTA'daki 6 haneli BMW kodları UDS ile okunur (DME 0x12). Vgate BLE adaptörü bu kanala ulaşamıyor; ESP32 ile aktif olacak.</p>
+  <h2 style="margin-top:32px">BMW modül hafızası</h2>
+  <p class="note">ISTA'daki 6 haneli BMW kodları UDS ile okunur. Arnor ESP32 modülüyle çalışır; Vgate BLE bu kanala ulaşamıyor.</p>
+  <div class="row" style="align-items:center"><label class="note" for="sMod">Modül</label>
+   <select id="sMod" class="sel"><option value="12">DME · motor (0x12)</option><option value="18">EGS · şanzıman (0x18)</option><option value="x">Özel adres…</option></select>
+   <input id="iMod" class="sel" placeholder="hex, ör. 29" maxlength="2" size="4" hidden></div>
   <div class="row"><button id="bRd" class="pri">Arızaları oku</button><button id="bClr">Arızaları sil</button></div>
   <div class="dtc" id="dtc"></div>
   <details style="margin-top:14px"><summary class="note">Ham cevap</summary><pre id="dtcRaw"></pre></details>
@@ -340,7 +344,7 @@ async function afterConnect(name){
 window.AN={data:t=>onData(t),log:m=>log('# '+m),
  open:n=>{const w=S.natW;S.natW=null;if(w)w.res(n)},
  err:m=>{const w=S.natW;S.natW=null;if(w)w.rej(new Error(m));else log('! '+m)},
- close:m=>{if(!S.nat)return;S.poll=false;S.wr=null;S.nat=false;status('Bağlantı koptu');log('! '+m)},
+ close:m=>{if(!S.nat)return;S.poll=false;S.wr=null;S.nat=false;status('Bağlantı koptu');log('! '+m);natAuto(4000)},
  scanDone:j=>{const f=S.scanW;S.scanW=null;if(f)f(JSON.parse(j||'[]'))}};
 const DEVK='arnor-cihaz';
 function natOpen(kind,addr){return new Promise((res,rej)=>{S.natW={res,rej};NAT.connect(kind,addr);
@@ -364,15 +368,22 @@ function pick(){return new Promise(done=>{
   S.scanW=r=>{for(const d of r)if(!list.some(x=>x.addr===d.addr))list.push(d);draw();$('pkScan').disabled=false;$('pkScan').textContent='Tekrar tara'};NAT.scan(8000)};
 })}
 async function natConnect(){
+ S.auto=false;clearTimeout(S.autoT);
  status('Cihaz seçiliyor…','busy');
  const d=await pick();if(!d){status('Bağlı değil');return}
+ return natTry(d,false)}
+async function natTry(d,quiet){
  try{status(d.name+' bağlanıyor…','busy');log('# '+d.name+' ('+d.kind+' '+d.addr+') bağlanıyor');
   const n=await natOpen(d.kind,d.addr);
   S.nat=true;S.wr={nat:1};S.demo=false;
   const r=await cmd('ATI',3000);
   if(!r||r==='TIMEOUT'||r==='NOCONN')throw new Error('Adaptör komutlara cevap vermiyor');
   await afterConnect(n||d.name)}
- catch(e){S.nat=false;S.wr=null;try{NAT.close()}catch(_){}status('Bağlı değil');log('! '+e.message);ask('Bağlantı hatası',e.message)}}
+ catch(e){S.nat=false;S.wr=null;try{NAT.close()}catch(_){}status('Bağlı değil');log('! '+e.message);if(quiet)throw e;ask('Bağlantı hatası',e.message)}}
+// Uygulama açılınca ve bağlantı koparsa son cihaza kendiliğinden bağlan
+function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}if(!d)return;
+ S.auto=true;clearTimeout(S.autoT);S.autoT=setTimeout(async()=>{if(!S.auto||S.wr||S.demo)return;
+  try{await natTry(d,true)}catch(e){if(S.auto)natAuto(8000)}},ms)}
 
 function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
  if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
@@ -388,7 +399,7 @@ function bytes(r){
  let h='';if(L.some(s=>/^[0-9A-F]:/.test(s))){for(const s of L){const m=s.match(/^[0-9A-F]:(.*)$/);if(m)h+=m[1]}}else h=L.join('');
  if(!/^[0-9A-F]*$/i.test(h))return null;const o=[];for(let i=0;i+1<h.length;i+=2)o.push(parseInt(h.substr(i,2),16));return o}
 async function obdMode(){const h=S.hdr||'7DF';await cmd('ATCEA',800,1);await cmd(h==='7DF'?'ATCRA7E8':'ATCRA',800,1);await cmd('ATSH'+h,800,1);S.mode='obd'}
-async function udsMode(){await cmd('ATSH6F1');await cmd('ATCEA12');await cmd('ATCRA612');S.mode='uds'}
+async function udsMode(a){a=(a||'12').toUpperCase().padStart(2,'0');await cmd('ATSH6F1');await cmd('ATCEA'+a);await cmd('ATCRA6'+a);S.mode='uds'}
 async function scanSup(){S.sup.clear();
  for(const h of [S.hdr||'7DF',(S.hdr||'7DF')==='7DF'?'7E0':'7DF']){if(h!==(S.hdr||'7DF')){S.hdr=h;await obdMode();log('# '+h+' ile deneniyor')}
   const t=bytes(await cmd('0100',2500));if(t&&t[0]===0x41)break}
@@ -487,8 +498,11 @@ $('bCsv').onclick=()=>{if(!S.rows.length){ask('Kayıt yok','Önce bir kayıt al.
 
 // ---- arıza ----
 const need=()=>{if(!S.wr){ask('Bağlı değil','Önce adaptöre bağlan.');return false}return true};
-async function withUds(fn){const was=S.poll;await stopPoll();status('DME (UDS)…','busy');
- try{await udsMode();return await fn()}finally{await obdMode();status('Bağlı','on');if(was)startPoll()}}
+function modAddr(){const v=$('sMod').value;if(v!=='x')return v;const t=$('iMod').value.trim().toUpperCase();return /^[0-9A-F]{1,2}$/.test(t)?t.padStart(2,'0'):null}
+function modName(){const o=$('sMod').selectedOptions[0];return o.value==='x'?'Modül 0x'+(modAddr()||'?'):o.textContent.split(' ·')[0]}
+$('sMod').onchange=()=>{$('iMod').hidden=$('sMod').value!=='x'};
+async function withUds(fn){const a=modAddr();if(!a){ask('Adres eksik','Özel adres için 1-2 haneli hex gir (ör. 29).');return null}const was=S.poll;await stopPoll();status(modName()+' (UDS)…','busy');
+ try{await udsMode(a);return await fn()}finally{await obdMode();status('Bağlı','on');if(was)startPoll()}}
 const dcode=(a,b)=>'PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+b.toString(16).padStart(2,'0').toUpperCase();
 async function readObd(m){const b=bytes(await cmd(m,4000))||[];const i=b.indexOf(parseInt(m,16)+0x40);if(i<0)return null;const o=[];for(let j=i+2;j+1<b.length;j+=2)if(b[j]||b[j+1])o.push(dcode(b[j],b[j+1]));return o}
 async function withObd(fn){const was=S.poll;await stopPoll();try{return await fn()}finally{if(was)startPoll()}}
@@ -500,13 +514,13 @@ $('bOr').onclick=async()=>{if(!need())return;$('odtc').innerHTML='<p class="note
 $('bOc').onclick=async()=>{if(!need())return;if(!await ask('OBD kodları silinsin mi?','Motor arıza lambası söner, kayıtlı kodlar ve hazırlık testleri sıfırlanır. Kontak açık, motor kapalı olsun.'))return;
  const b=await withObd(async()=>bytes(await cmd('04',5000))||[]);$('odtc').innerHTML=`<p class="note">${b.includes(0x44)?'Silindi. Kontrol için tekrar oku.':'Silme onaylanmadı.'}</p>`};
 $('bRd').onclick=async()=>{if(!need())return;$('dtc').innerHTML='<p class="note">Okunuyor…</p>';
- const r=await withUds(()=>cmd('1902FF',5000));$('dtcRaw').textContent=r;let b=bytes(r)||[];
+ const r=await withUds(()=>cmd('1902FF',8000));if(r==null){$('dtc').innerHTML='';return}$('dtcRaw').textContent=r;let b=bytes(r)||[];
  let i=b.indexOf(0x59);if(i<0){const n=b.indexOf(0x7F);$('dtc').innerHTML=`<p class="note">${n>=0?'Negatif cevap, NRC 0x'+(b[n+2]||0).toString(16).toUpperCase():'Cevap çözülemedi. Ham cevabı kontrol et.'}</p>`;return}
  const L=[];for(let j=i+3;j+3<b.length;j+=4){const code=b.slice(j,j+3).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase(),s=b[j+3];
   const f=[s&8?'onaylı':'',s&4?'beklemede':'',s&1?'şu an aktif':''].filter(Boolean).join(', ')||'geçmiş';L.push(`<div><b>${code}</b><span class="note">durum 0x${s.toString(16).padStart(2,'0').toUpperCase()} · ${f}</span></div>`)}
- $('dtc').innerHTML=L.length?L.join(''):'<p class="note">DME hafızasında kayıt yok.</p>'};
-$('bClr').onclick=async()=>{if(!need())return;if(!await ask('DME arızaları silinsin mi?','DME arıza hafızası tamamen temizlenir. Kontak açık, motor kapalı olsun.'))return;
- const r=await withUds(()=>cmd('14FFFFFF',6000));const b=bytes(r)||[];
+ $('dtc').innerHTML=L.length?L.join(''):`<p class="note">${modName()} hafızasında kayıt yok.</p>`};
+$('bClr').onclick=async()=>{if(!need())return;if(!await ask(modName()+' arızaları silinsin mi?',modName()+' arıza hafızası tamamen temizlenir. Kontak açık, motor kapalı olsun.'))return;
+ const r=await withUds(()=>cmd('14FFFFFF',8000));if(r==null)return;const b=bytes(r)||[];
  $('dtc').innerHTML=`<p class="note">${b.includes(0x54)?'Silindi. Kontrol için tekrar oku.':'Silme onaylanmadı. Ham cevap: '+r.replace(/</g,'&lt;')}</p>`};
 
 // ---- terminal ----
@@ -517,6 +531,7 @@ $('bO').onclick=async()=>{if(!need())return;await stopPoll();for(const c of ['AT
 
 // ---- butonlar ----
 $('bCon').onclick=()=>connect(false);$('bDemo').onclick=demo;
+natAuto(1500);
 $('bMM').onclick=()=>{S.mm={};paint()};
 // ---- karo sırası (sürükle-bırak) ----
 const TG=$('tiles'),OK='arnor-sira';
