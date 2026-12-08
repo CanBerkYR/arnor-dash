@@ -345,21 +345,23 @@ window.AN={data:t=>onData(t),log:m=>log('# '+m),
  open:n=>{const w=S.natW;S.natW=null;if(w)w.res(n)},
  err:m=>{const w=S.natW;S.natW=null;if(w)w.rej(new Error(m));else log('! '+m)},
  close:m=>{if(!S.nat)return;S.poll=false;S.wr=null;S.nat=false;status('Bağlantı koptu');log('! '+m);natAuto(4000)},
- scanDone:j=>{const f=S.scanW;S.scanW=null;if(f)f(JSON.parse(j||'[]'))}};
+ scanDone:j=>{const f=S.scanW;S.scanW=null;if(f)f(JSON.parse(j||'[]'))},
+ usbAttached:()=>{log('# USB cihaz takıldı');if(!S.wr)natAuto(800)}};
 const DEVK='arnor-cihaz';
 function natOpen(kind,addr){return new Promise((res,rej)=>{S.natW={res,rej};NAT.connect(kind,addr);
  setTimeout(()=>{if(S.natW){S.natW=null;rej(new Error('Bağlantı zaman aşımı (20 sn)'))}},20000)})}
 function pick(){return new Promise(done=>{
  let inf={};try{inf=JSON.parse(NAT.info())}catch(e){}
  let last=null;try{last=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}
- const KN={spp:'Klasik Bluetooth',ble:'Bluetooth LE',tcp:'WiFi'};
- let list=[];try{list=JSON.parse(NAT.paired())}catch(e){}
+ const KN={spp:'Klasik Bluetooth',ble:'Bluetooth LE',tcp:'WiFi',usb:'USB kablo'};
+ let list=[];try{list=JSON.parse(NAT.usb?NAT.usb():'[]')}catch(e){}
+ try{list=list.concat(JSON.parse(NAT.paired()))}catch(e){}
  list=list.concat([{name:'Arnor ESP32',addr:'192.168.4.1:35000',kind:'tcp'},{name:'WiFi ELM327',addr:'192.168.0.10:35000',kind:'tcp'}]);
  if(last){list=list.filter(d=>d.addr!==last.addr);list.unshift(last)}
  const draw=()=>{$('pkL').innerHTML=list.map((d,i)=>`<button data-i="${i}" class="${last&&d.addr===last.addr?'last':''}"><b>${d.name.replace(/</g,'&lt;')}</b><small>${KN[d.kind]||d.kind} · ${d.addr}${last&&d.addr===last.addr?' · son kullanılan':''}</small></button>`).join('')};
  const n=[];if(!inf.bt)n.push('Bu cihazda Bluetooth bulunamadı; WiFi seçenekleri kullanılabilir.');else if(!inf.btOn)n.push('Bluetooth kapalı.');
  if(inf.bt&&!inf.perm)n.push('Bluetooth izni verilmedi; izin penceresi açılıyor, izin verip tekrar dene.');
- n.push('Eşleşmiş cihazlar listede. Vgate için klasik Bluetooth\'ta "Android-Vlink"i seç. Listede yoksa önce Android ayarlarından eşleştir ya da BLE tara.');
+ n.push('ESP32 USB ile ekrana takılıysa en üstte "USB kablo" olarak görünür. Eşleşmiş cihazlar listede. Vgate için klasik Bluetooth\'ta "Android-Vlink"i seç. Listede yoksa önce Android ayarlarından eşleştir ya da BLE tara.');
  $('pkN').textContent=n.join(' ');draw();$('pick').hidden=false;
  const end=d=>{$('pick').hidden=true;$('pkScan').disabled=false;$('pkScan').textContent='BLE tara';done(d)};
  $('pkL').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=list[+b.dataset.i];try{localStorage.setItem(DEVK,JSON.stringify(d))}catch(_){}end(d)};
@@ -381,7 +383,8 @@ async function natTry(d,quiet){
   await afterConnect(n||d.name)}
  catch(e){S.nat=false;S.wr=null;try{NAT.close()}catch(_){}status('Bağlı değil');log('! '+e.message);if(quiet)throw e;ask('Bağlantı hatası',e.message)}}
 // Uygulama açılınca ve bağlantı koparsa son cihaza kendiliğinden bağlan
-function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}if(!d)return;
+function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}
+ if(!d||d.kind==='usb'){try{const u=JSON.parse(NAT.usb?NAT.usb():'[]');if(u.length)d=u[0]}catch(e){}}if(!d)return;
  S.auto=true;clearTimeout(S.autoT);S.autoT=setTimeout(async()=>{if(!S.auto||S.wr||S.demo)return;
   try{await natTry(d,true)}catch(e){if(S.auto)natAuto(8000)}},ms)}
 
