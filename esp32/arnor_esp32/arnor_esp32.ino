@@ -87,7 +87,7 @@ static void canService() {
 
 // ---------------- Dağıtım katmanı ----------------
 enum Src { SRC_SERIAL = 0, SRC_TCP = 1, SRC_BLE = 2 };
-static Src cur = SRC_SERIAL;
+static int cur = SRC_SERIAL;  // Src (Arduino prototipleri için int)
 static std::string lineBuf[3];
 
 static WiFiServer server(TCP_PORT);
@@ -98,7 +98,7 @@ static volatile bool bleConn = false;
 static QueueHandle_t bleQ;
 static uint32_t lastActivity = 0;
 
-static void writeTo(Src s, const std::string& t) {
+static void writeTo(int s, const std::string& t) {
   if (t.empty()) return;
   if (s == SRC_SERIAL) { Serial.write((const uint8_t*)t.data(), t.size()); return; }
   if (s == SRC_TCP) { if (client && client.connected()) client.write((const uint8_t*)t.data(), t.size()); return; }
@@ -152,7 +152,7 @@ static void wifiBegin() {
 }
 
 // Bir karakter geldi: satır tamamlanınca ELM'e ver
-static void feed(Src s, char ch) {
+static void feed(int s, char ch) {
   lastActivity = millis();
   if (elm.monitoring) {  // ATMA sırasında herhangi bir tuş durdurur
     if (s == cur) elm.stopMonitor();
