@@ -3,6 +3,12 @@ name: APK derle
 on:
   push:
     branches: [main]
+    paths:
+      - 'index.html'
+      - 'icon.svg'
+      - 'manifest.webmanifest'
+      - 'android.b64'
+      - '.github/workflows/apk.yml'
   workflow_dispatch:
 
 permissions:
