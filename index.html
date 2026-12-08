@@ -393,7 +393,8 @@ function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
 async function write(s){if(S.nat){NAT.write(s);return}const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
  if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
- const run=()=>new Promise(res=>{if(!S.wr)return res('NOCONN');S.buf='';
+ const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');S.buf='';const t0=performance.now();
+  const res=v=>{if(v!=='TIMEOUT'){S.rq=(S.rq||0)+1;S.rt=(S.rt||0)+performance.now()-t0}r0(v)};
   const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm};write(c+'\r').catch(()=>{})});
  const p=S.q.then(run).then(r=>{if(!quiet)log('> '+c+'\n'+r);return r});S.q=p.catch(()=>{});return p}
 function bytes(r){
@@ -443,7 +444,7 @@ function demo(){if(S.demo){S.demo=false;clearInterval(demoT);status('Bağlı de�
   set('stft',Math.sin(t*3)*3);set('ltft',1.6);set('rail',50+c*150);set('volt',14.1);set('amb',9);set('maf',3+c*140);set('ped',c*100);set('cat',520+c*300);set('fuel',62);tick()},50)}
 
 // ---- çizim ----
-let raf=0,lastN=0,lastT=performance.now();
+let raf=0,lastN=0,lastT=performance.now(),lastQ=0,lastR=0;
 function tick(){S.n++;
  if(S.v.map!=null)set('boost',(S.v.map-(S.v.baro??101.3))/100);
  const t=(performance.now()-S.t0)/1000,row={t};for(const k in S.v)row[k]=S.v[k];
@@ -466,7 +467,7 @@ function paint(){raf=0;const v=S.v;
   let pts='';for(const q of h){if(q[k]==null)continue;if(tN-q.t>10)continue;pts+=(100-(tN-q.t)/10*100).toFixed(1)+','+f(q[k])+' '}
   const sv=el.querySelector('.sp');sv.lastChild.setAttribute('points',pts);
   const fx=pts.trim().split(' ');sv.firstChild.setAttribute('points',fx.length>1?pts+fx[fx.length-1].split(',')[0]+',34 '+fx[0].split(',')[0]+',34':'')}
- const now=performance.now();if(now-lastT>1000){$('hz').textContent=S.demo||S.poll?((S.n-lastN)*1000/(now-lastT)).toFixed(1)+' güncelleme/sn':'';lastN=S.n;lastT=now}
+ const now=performance.now();if(now-lastT>1000){const dt=now-lastT,q=(S.rq||0)-lastQ,r=(S.rt||0)-lastR;$('hz').textContent=S.demo||S.poll?((S.n-lastN)*1000/dt).toFixed(1)+' tur/sn'+(q?' · '+(q*1000/dt).toFixed(0)+' istek/sn · ort. '+(r/q).toFixed(0)+' ms':''):'';lastN=S.n;lastT=now;lastQ=S.rq||0;lastR=S.rt||0}
  if(S.rec)$('recInfo').textContent='● Kayıt: '+S.rows.length+' satır';
  if(!$('p-graph').hidden)drawG()}
 function drawG(){const c=$('cv'),fg=c.parentElement,n=S.sel.length,lane=S.lane==='lane'||(S.lane==='auto'&&n>4);
