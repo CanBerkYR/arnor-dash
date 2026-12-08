@@ -58,12 +58,14 @@ h2{font-size:22px;margin:0 0 14px}
 </header>
 <div class="wrap">
 <nav id="nav">
-  <button data-p="live" aria-current="true">Canlı veri<small>Gösterge</small></button>
+  <button data-p="home" aria-current="true">Ana ekran<small>Özet</small></button>
+  <button data-p="live" aria-current="false">Canlı veri<small>Gösterge</small></button>
   <button data-p="graph">Grafik / Kayıt<small>CSV log</small></button>
   <button data-p="diag">Arıza<small>DME hafızası</small></button>
   <button data-p="term">Terminal<small>Ham komut</small></button>
   <button data-p="map">Harita<small>Yakında</small></button>
   <button data-p="cool">Max Cooling<small>Yakında</small></button>
+  <button data-p="light">Işık şov<small>Sıralayıcı</small></button>
 </nav>
 <main>
 <style>
@@ -104,7 +106,7 @@ h2{font-size:22px;margin:0 0 14px}
 button.on{border-color:var(--ac);color:#fff;background:rgba(255,122,26,.25)}
 @media(max-width:700px){.top{grid-template-columns:1fr}}
 </style>
-<section id="p-live">
+<section id="p-live" hidden>
   <div class="top">
     <div class="card gauge">
       <svg viewBox="0 0 200 170" aria-hidden="true">
@@ -197,6 +199,116 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
 <section id="p-cool" hidden>
   <h2>Max Cooling</h2>
   <p class="note">Elektrikli fan ve su pompası aktivasyonu. ISTA'daki aktivasyon rutini doğrulandıktan sonra eklenecek.</p>
+</section>
+<style>
+.hg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+.hg .card{display:flex;flex-direction:column;gap:10px}
+.hg .big{grid-row:span 2}
+.kt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#c9ced6}
+.kt::before{content:'';width:18px;height:3px;border-radius:2px;background:var(--ac)}
+.kt em{margin-inline-start:auto;font-style:normal;font-size:11px;letter-spacing:.04em;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,140,50,.5);color:var(--ac2)}
+.hb{font-size:clamp(48px,7vw,84px);font-weight:800;line-height:1}
+.hb small{font-size:18px;color:var(--mu);font-weight:600;margin-inline-start:8px}
+.hmini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hmini div{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+.hmini span{display:block;font-size:12px;color:var(--mu)}.hmini b{font-size:22px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button{padding:0 6px;font-weight:700;font-size:14px}
+.seg button.on{background:linear-gradient(180deg,#ffa149,#ff7a1a);color:#1a1209;border-color:#ff9a3c}
+.hg .note{margin:0}
+@media(max-width:900px){.hg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hg .big{grid-column:1/-1;grid-row:auto}}
+@media(max-width:560px){.hg{grid-template-columns:minmax(0,1fr)}}
+.ls{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px}
+.pl{display:flex;flex-direction:column;gap:6px}
+.pl button{text-align:start;font-size:14px;min-height:40px}
+.pl button.on{border-color:var(--ac);background:rgba(255,122,26,.22);color:#fff}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lbar .bpm{font-size:30px;font-weight:800;color:var(--ac);min-width:76px}.lbar .bpm small{font-size:12px;color:var(--mu);margin-inline-start:4px}
+.lbar .play{flex:1;min-width:140px;font-weight:800;letter-spacing:.08em;background:linear-gradient(180deg,#ffb04d,#ff7a1a);color:#1a1209;border-color:#ff9a3c}
+.lbar .play.on{background:#2a2f37;color:var(--ac2);border-color:var(--ac)}
+.grid{display:grid;grid-template-columns:110px repeat(16,minmax(0,1fr));gap:3px;margin-top:12px;user-select:none;-webkit-user-select:none}
+.grid .rn{font-size:12px;color:#c9ced6;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+.grid .c{height:26px;border-radius:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.05);cursor:pointer;touch-action:none}
+.grid .c.q{margin-inline-start:2px}
+.grid .c.x{background:#f3f4f6;box-shadow:0 0 8px rgba(255,255,255,.35)}
+.grid .c.x.r{background:#ff3b30;box-shadow:0 0 10px rgba(255,59,48,.6)}
+.grid .c.x.a{background:#ff9a1a;box-shadow:0 0 10px rgba(255,154,26,.6)}
+.grid .c.p{outline:2px solid var(--ac);outline-offset:-1px}
+.cars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;max-width:440px}
+.cars svg{width:100%;height:auto;display:block}
+.cars .lt{fill:#2b2f36;transition:fill .05s}
+.cars .lt.x{fill:#f8fafc}.cars .lt.x.r{fill:#ff3b30}.cars .lt.x.a{fill:#ff9a1a}
+@media(max-width:800px){.ls{grid-template-columns:1fr}.pl{flex-direction:row;flex-wrap:wrap}.grid{grid-template-columns:78px repeat(16,minmax(0,1fr))}.grid .rn{font-size:11px}}
+</style>
+<section id="p-home">
+  <div class="hg">
+    <div class="card big">
+      <div class="kt">CANLI ÖZET</div>
+      <div class="hb num"><span id="hBoost">—</span><small>bar boost</small></div>
+      <div class="note">Devir <b class="num" id="hRpm">—</b> rpm</div>
+      <div class="hmini">
+        <div><span>Soğutma suyu</span><b class="num" id="hEct">—</b> °C</div>
+        <div><span>Emme havası</span><b class="num" id="hIat">—</b> °C</div>
+        <div><span>Yağ</span><b class="num" id="hOil">—</b> °C</div>
+        <div><span>Voltaj</span><b class="num" id="hVolt">—</b> V</div>
+      </div>
+      <div class="seg two"><button data-go="live">Göstergeler</button><button data-go="graph">Kayıt al</button></div>
+    </div>
+    <div class="card">
+      <div class="kt">HARİTA<em>YAKINDA</em></div>
+      <div class="seg" id="hMap"><button class="on">MAP 1</button><button>MAP 2</button><button>MAP 3</button><button>MAP 4</button></div>
+      <p class="note">DME'de seçici kod yaması gerekiyor.</p>
+    </div>
+    <div class="card">
+      <div class="kt">MAX COOLING<em>YAKINDA</em></div>
+      <div class="seg two" id="hCool"><button class="on">KAPALI</button><button>AÇIK</button></div>
+      <p class="note">Fan ve su pompası tam güç. ISTA rutini bekleniyor.</p>
+    </div>
+    <div class="card">
+      <div class="kt">ARIZA</div>
+      <p class="note">DME, EGS ve diğer modüllerin hafızası.</p>
+      <div class="seg two"><button data-go="diag">Oku / sil</button><button data-go="term">Terminal</button></div>
+    </div>
+    <div class="card">
+      <div class="kt">IŞIK ŞOV</div>
+      <p class="note">Lamba sıralayıcı, hazır şovlar.</p>
+      <div class="seg two"><button data-go="light" class="on">Aç</button><button id="hConn">Bağlan</button></div>
+    </div>
+  </div>
+  <p class="note" id="hHz" style="margin-top:12px"></p>
+</section>
+<section id="p-light" hidden>
+  <div class="ls">
+    <div class="card pl" id="lPre"></div>
+    <div class="card">
+      <div class="lbar">
+        <div class="bpm num"><span id="lBpm">120</span><small>bpm</small></div>
+        <button id="lMin" aria-label="Yavaşlat">−</button><button id="lPlus" aria-label="Hızlandır">+</button>
+        <button id="lTap">TAP</button><button id="lDiv">1/8</button>
+        <button id="lPlay" class="play">OYNAT</button>
+      </div>
+      <div class="grid" id="lGrid"></div>
+      <div class="row"><button id="lFill">Doldur</button><button id="lClr">Temizle</button><button id="lSave">Benim şovum olarak kaydet</button></div>
+      <div class="cars">
+        <svg viewBox="0 0 200 90" aria-label="Ön önizleme"><rect x="10" y="30" width="180" height="46" rx="14" fill="#1b1e23" stroke="#3a3f48"/><rect x="70" y="38" width="60" height="18" rx="4" fill="#111"/>
+          <rect class="lt" data-l="lb" x="18" y="38" width="38" height="12" rx="5"/><rect class="lt" data-l="lb" x="144" y="38" width="38" height="12" rx="5"/>
+          <rect class="lt" data-l="hb" x="22" y="52" width="30" height="7" rx="3"/><rect class="lt" data-l="hb" x="148" y="52" width="30" height="7" rx="3"/>
+          <rect class="lt a" data-l="il" x="16" y="62" width="20" height="6" rx="3"/><rect class="lt a" data-l="ir" x="164" y="62" width="20" height="6" rx="3"/>
+          <rect class="lt" data-l="fog" x="40" y="64" width="18" height="7" rx="3"/><rect class="lt" data-l="fog" x="142" y="64" width="18" height="7" rx="3"/>
+          <text x="100" y="22" fill="#9aa1ac" font-size="11" text-anchor="middle">ön</text></svg>
+        <svg viewBox="0 0 200 90" aria-label="Arka önizleme"><rect x="10" y="30" width="180" height="46" rx="14" fill="#1b1e23" stroke="#3a3f48"/>
+          <rect class="lt r" data-l="cb" x="80" y="24" width="40" height="4" rx="2"/>
+          <rect class="lt r" data-l="pk" x="14" y="38" width="46" height="12" rx="5"/><rect class="lt r" data-l="pk" x="140" y="38" width="46" height="12" rx="5"/>
+          <rect class="lt r" data-l="br" x="20" y="41" width="22" height="6" rx="3"/><rect class="lt r" data-l="br" x="158" y="41" width="22" height="6" rx="3"/>
+          <rect class="lt a" data-l="il" x="44" y="41" width="12" height="6" rx="3"/><rect class="lt a" data-l="ir" x="144" y="41" width="12" height="6" rx="3"/>
+          <rect class="lt" data-l="rv" x="62" y="42" width="14" height="7" rx="3"/><rect class="lt" data-l="rv" x="124" y="42" width="14" height="7" rx="3"/>
+          <rect class="lt r" data-l="rf" x="92" y="66" width="16" height="5" rx="2"/>
+          <text x="100" y="16" fill="#9aa1ac" font-size="11" text-anchor="middle">arka</text></svg>
+      </div>
+      <p class="note" id="lNote">Önizleme modu: FEM lamba komutları ISTA/Tool32'den alınınca araca da gönderilecek. Sadece araç park halindeyken kullan.</p>
+    </div>
+  </div>
 </section>
 </main>
 </div>
@@ -553,6 +665,61 @@ const endDg=()=>{if(!dg)return;const t=dg.t;t.style.transform='';t.style.pointer
 document.addEventListener('pointerup',endDg);document.addEventListener('pointercancel',endDg);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+// ---- ana ekran ----
+const go=p=>$('nav').querySelector(`[data-p="${p}"]`).click();
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('hConn').onclick=()=>$('bCon').click();
+for(const id of ['hMap','hCool'])$(id).onclick=e=>{if(e.target.tagName==='BUTTON')ask(id==='hMap'?'Harita seçimi':'Max Cooling',id==='hMap'?'Harita değiştirme için DME yazılımına seçici kod yaması gerekiyor. Altyapı hazır olunca bu düğmeler çalışacak.':'Fan ve su pompası aktivasyonu ISTA rutinleri doğrulanınca açılacak.')};
+setInterval(()=>{if($('p-home').hidden)return;const v=S.v,f=(k,id)=>{$(id).textContent=fmt(k,v[k])};
+ f('boost','hBoost');f('rpm','hRpm');f('ect','hEct');f('iat','hIat');f('oil','hOil');f('volt','hVolt');$('hHz').textContent=$('hz').textContent},250);
+
+// ---- ışık şov ----
+const LAMPS=[['hb','Uzun far',''],['lb','Kısa far',''],['fog','Ön sis',''],['il','Sinyal sol','a'],['ir','Sinyal sağ','a'],['pk','Park lambası','r'],['br','Fren','r'],['cb','3. stop','r'],['rv','Geri vites',''],['rf','Arka sis','r']];
+// FEM (0x40, doğrulanacak) için UDS 0x2F komutları; ISTA/Tool32'den alınınca doldurulacak: {hb:{on:'2F....',off:'2F....'}, ...}
+const LIGHT_ADDR='40',LIGHT_IO={};
+const NS=16,LS={g:LAMPS.map(()=>Array(NS).fill(0)),bpm:120,div:8,play:false,step:-1,t:null,taps:[],real:false};
+const pat=f=>LAMPS.map(([k],r)=>Array.from({length:NS},(_,s)=>f(k,s)?1:0));
+const PRE=[['Nabız',(k,s)=>['br','cb','pk'].includes(k)&&s%4===0],
+ ['Sinyal dalgası',(k,s)=>(k==='il'&&s%8<4)||(k==='ir'&&s%8>=4)],
+ ['Dörtlü stil',(k,s)=>(k==='il'||k==='ir')&&s%2===0],
+ ['Sadece arka',(k,s)=>(k==='br'&&s%4<2)||(k==='cb'&&s%4>=2)||(k==='rv'&&s%8===6)||(k==='pk'&&s%2===1)],
+ ['Far selamı',(k,s)=>(k==='hb'&&[0,2,8,10].includes(s))||(k==='fog'&&s>=12)]];
+let mine=null;try{mine=JSON.parse(localStorage.getItem('arnor-isik')||'null')}catch(e){}
+function preList(){const el=$('lPre');el.innerHTML='<div class="kt">HAZIR ŞOVLAR</div>';
+ const add=(n,g)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{LS.g=g.map(r=>r.slice());el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawGrid()};el.appendChild(b)};
+ if(mine)add('Benim şovum',mine);for(const [n,f] of PRE)add(n,pat(f))}
+function drawGrid(){const g=$('lGrid');let h='';LAMPS.forEach(([k,n,c],r)=>{h+=`<div class="rn">${n}</div>`;
+ for(let s=0;s<NS;s++)h+=`<div class="c${LS.g[r][s]?' x':''}${c?' '+c:''}${s%4===0&&s?' q':''}${s===LS.step?' p':''}" data-r="${r}" data-s="${s}"></div>`});g.innerHTML=h}
+let lPaint=null;
+$('lGrid').addEventListener('pointerdown',e=>{const c=e.target.closest('.c');if(!c)return;const r=+c.dataset.r,s=+c.dataset.s;lPaint=LS.g[r][s]?0:1;LS.g[r][s]=lPaint;c.classList.toggle('x',!!lPaint)});
+$('lGrid').addEventListener('pointermove',e=>{if(lPaint==null)return;const c=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.c');if(!c)return;LS.g[+c.dataset.r][+c.dataset.s]=lPaint;c.classList.toggle('x',!!lPaint)});
+addEventListener('pointerup',()=>lPaint=null);
+const bpm=v=>{LS.bpm=Math.max(40,Math.min(300,Math.round(v)));$('lBpm').textContent=LS.bpm;if(LS.play){clearInterval(LS.t);LS.t=setInterval(stepF,stepMs())}};
+const stepMs=()=>60000/LS.bpm*4/LS.div;
+$('lMin').onclick=()=>bpm(LS.bpm-5);$('lPlus').onclick=()=>bpm(LS.bpm+5);
+$('lTap').onclick=()=>{const n=performance.now();LS.taps=LS.taps.filter(t=>n-t<3000);LS.taps.push(n);if(LS.taps.length>1)bpm(60000*(LS.taps.length-1)/(n-LS.taps[0]))};
+$('lDiv').onclick=()=>{LS.div=LS.div===4?8:LS.div===8?16:4;$('lDiv').textContent='1/'+LS.div;bpm(LS.bpm)};
+$('lClr').onclick=()=>{LS.g=LAMPS.map(()=>Array(NS).fill(0));drawGrid()};
+$('lFill').onclick=()=>{LS.g=LAMPS.map(()=>Array(NS).fill(1));drawGrid()};
+$('lSave').onclick=()=>{mine=LS.g.map(r=>r.slice());try{localStorage.setItem('arnor-isik',JSON.stringify(mine))}catch(e){}preList()};
+let lastOn={};
+function lampOut(on){if(!LS.real)return;for(const [k] of LAMPS){const io=LIGHT_IO[k];if(!io||!!lastOn[k]===!!on[k])continue;cmd(on[k]?io.on:io.off,300,1)}lastOn=on}
+function stepF(){LS.step=(LS.step+1)%NS;const on={};LAMPS.forEach(([k],r)=>{if(LS.g[r][LS.step])on[k]=1});
+ document.querySelectorAll('.cars .lt').forEach(x=>x.classList.toggle('x',!!on[x.dataset.l]));
+ document.querySelectorAll('#lGrid .c.p').forEach(x=>x.classList.remove('p'));document.querySelectorAll(`#lGrid .c[data-s="${LS.step}"]`).forEach(x=>x.classList.add('p'));
+ lampOut(on)}
+let tp=null;
+async function lightStop(){LS.play=false;clearInterval(LS.t);LS.step=-1;$('lPlay').textContent='OYNAT';$('lPlay').classList.remove('on');
+ document.querySelectorAll('.cars .lt').forEach(x=>x.classList.remove('x'));drawGrid();
+ if(LS.real){clearInterval(tp);lampOut({});await cmd('1001',1000,1);LS.real=false;log('# Işık şov bitti, lambalar FEM kontrolüne döndü')}}
+$('lPlay').onclick=async()=>{if(LS.play)return lightStop();
+ const can=S.wr&&Object.keys(LIGHT_IO).length;
+ if(can){if(!await ask('Araç park halinde mi?','Işık şov lambaları diagnostik komutla yakar. Sadece araç dururken, el freni çekili ve yol dışında kullan.'))return;
+  await stopPoll();await udsMode(LIGHT_ADDR);await cmd('1003',1500,1);tp=setInterval(()=>cmd('3E00',500,1),2000);LS.real=true;lastOn={}}
+ $('lNote').textContent=can?'Araçta oynatılıyor. Durdurunca lambalar FEM kontrolüne döner.':'Önizleme modu: FEM lamba komutları ISTA/Tool32\'den alınınca araca da gönderilecek. Sadece araç park halindeyken kullan.';
+ LS.play=true;$('lPlay').textContent='DURDUR';$('lPlay').classList.add('on');LS.t=setInterval(stepF,stepMs())};
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p!=='light'&&LS.play)lightStop()});
+preList();LS.g=pat(PRE[0][1]);drawGrid();$('lPre').querySelectorAll('button')[mine?1:0]?.classList.add('on');
 }
 </script>
 </body>
