@@ -1,0 +1,55 @@
+name: ESP32 derle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'esp32/**'
+      - '.github/workflows/firmware.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32 cekirdegini kur
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+
+      - name: Derle
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app \
+            --export-binaries --output-dir build esp32/arnor_esp32
+          ls -la build
+
+      - name: Yukleme sayfasi icin fw klasorune koy
+        run: |
+          mkdir -p fw
+          cp build/arnor_esp32.ino.merged.bin fw/arnor-esp32.bin
+          V=$(grep -oP '#define FW_VERSION "\K[^"]+' esp32/arnor_esp32/arnor_esp32.ino)
+          cat > fw/manifest.json <<EOF
+          {
+            "name": "Arnor ESP32 OBD",
+            "version": "$V-${{ github.run_number }}",
+            "new_install_prompt_erase": true,
+            "builds": [
+              { "chipFamily": "ESP32-S3", "parts": [ { "path": "arnor-esp32.bin", "offset": 0 } ] }
+            ]
+          }
+          EOF
+          cat fw/manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fw
+          git commit -m "ESP32 yazilimi $V-${{ github.run_number }}" || echo "degisiklik yok"
+          git push
