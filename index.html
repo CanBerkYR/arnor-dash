@@ -161,6 +161,7 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:9}
 .modal[hidden]{display:none}
 .modal .card{max-width:420px;background:#1b1e24}
+.pkl{display:grid;gap:8px;max-height:52vh;overflow:auto;margin:12px 0}.pkl button{display:block;width:100%;text-align:left;padding:10px 12px}.pkl button b{display:block;font-size:15px}.pkl button small{color:var(--mu,#9aa1ac);font-size:12px}.pkl .last{border-color:#ff7a1a}
 </style>
 <section id="p-diag" hidden>
   <h2>OBD arıza kodları</h2>
@@ -200,11 +201,17 @@ pre{font-family:var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--ln
   <h2 id="mT">Emin misin?</h2><p class="note" id="mB"></p>
   <div class="row"><button id="mNo">Vazgeç</button><button id="mYes" class="pri">Evet</button></div>
 </div></div>
+<div class="modal" id="pick" hidden><div class="card">
+  <h2>Adaptör seç</h2><p class="note" id="pkN"></p>
+  <div class="pkl" id="pkL"></div>
+  <div class="row"><button id="pkX">Vazgeç</button><button id="pkScan">BLE tara</button></div>
+</div></div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
 const dec=new TextDecoder(),enc=new TextEncoder();
+const NAT=window.ArnorNative||null;
 
 // ---- Parametreler (Mode 01) ----
 const P={
@@ -292,6 +299,7 @@ $('gMode').onclick=()=>{S.lane=S.lane==='lane'?'over':'lane';$('gMode').textCont
 const SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
 const FILT=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30].map(u=>({services:[u]})).concat(['IOS-Vlink','Android-Vlink','Vlink','V-LINK','vLinker','iCar','Vgate','OBD','ELM','Viecar','Konnwei'].map(p=>({namePrefix:p})));
 async function connect(all){
+ if(NAT)return natConnect();
  if(!navigator.bluetooth){await ask('Bluetooth yok','Bu tarayıcı Web Bluetooth desteklemiyor. Android\'de Chrome ile, https adresten aç.');return}
  try{
   if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){await ask('Bluetooth kullanılamıyor','Bu cihazdaki Chrome Bluetooth donanımına erişemiyor. Bluetooth açık mı? Açıksa cihazın Bluetooth modülü uygulamalara BLE erişimi vermiyor demektir.');return}
@@ -315,19 +323,60 @@ async function connect(all){
    if(r&&r!=='TIMEOUT'&&r!=='NOCONN'){ok=true;log('# Kanal: notify '+sh(n.uuid)+' / write '+sh(w.uuid)+(m?' (yanıtsız)':' (yanıtlı)'));break}
    n.removeEventListener('characteristicvaluechanged',hd);try{await n.stopNotifications()}catch(e){}}
   if(!ok)throw new Error('Adaptör komutlara cevap vermiyor. Terminal sayfasının ekran görüntüsünü gönder.');
-  log('# Bağlandı: '+(dev.name||'?'));
-  for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
-  status('PID taranıyor…','busy');await obdMode();
-  await scanSup();
-  status((dev.name||'Adaptör')+' · bağlı','on');
-  try{await navigator.wakeLock?.request('screen')}catch(e){}
-  if(!S.sup.size)log('# DME PID listesi gelmedi. Kontak açık mı? Terminalde ATSH7DF ve 0100 dene.');
-  startPoll();
+  await afterConnect(dev.name||'Adaptör');
  }catch(e){status('Bağlı değil');log('! '+e.message);if(!/cancel/i.test(e.message))ask('Bağlantı hatası',e.message+' ('+e.name+')')}
 }
+async function afterConnect(name){
+ log('# Bağlandı: '+name);
+ for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
+ status('PID taranıyor…','busy');await obdMode();
+ await scanSup();
+ status(name+' · bağlı','on');
+ try{await navigator.wakeLock?.request('screen')}catch(e){}
+ if(!S.sup.size)log('# DME PID listesi gelmedi. Kontak açık mı? Terminalde ATSH7DF ve 0100 dene.');
+ startPoll()}
+
+// ---- Yerel uygulama (APK) köprüsü: klasik BT, BLE, WiFi ----
+window.AN={data:t=>onData(t),log:m=>log('# '+m),
+ open:n=>{const w=S.natW;S.natW=null;if(w)w.res(n)},
+ err:m=>{const w=S.natW;S.natW=null;if(w)w.rej(new Error(m));else log('! '+m)},
+ close:m=>{if(!S.nat)return;S.poll=false;S.wr=null;S.nat=false;status('Bağlantı koptu');log('! '+m)},
+ scanDone:j=>{const f=S.scanW;S.scanW=null;if(f)f(JSON.parse(j||'[]'))}};
+const DEVK='arnor-cihaz';
+function natOpen(kind,addr){return new Promise((res,rej)=>{S.natW={res,rej};NAT.connect(kind,addr);
+ setTimeout(()=>{if(S.natW){S.natW=null;rej(new Error('Bağlantı zaman aşımı (20 sn)'))}},20000)})}
+function pick(){return new Promise(done=>{
+ let inf={};try{inf=JSON.parse(NAT.info())}catch(e){}
+ let last=null;try{last=JSON.parse(localStorage.getItem(DEVK)||'null')}catch(e){}
+ const KN={spp:'Klasik Bluetooth',ble:'Bluetooth LE',tcp:'WiFi'};
+ let list=[];try{list=JSON.parse(NAT.paired())}catch(e){}
+ list=list.concat([{name:'Arnor ESP32',addr:'192.168.4.1:35000',kind:'tcp'},{name:'WiFi ELM327',addr:'192.168.0.10:35000',kind:'tcp'}]);
+ if(last){list=list.filter(d=>d.addr!==last.addr);list.unshift(last)}
+ const draw=()=>{$('pkL').innerHTML=list.map((d,i)=>`<button data-i="${i}" class="${last&&d.addr===last.addr?'last':''}"><b>${d.name.replace(/</g,'&lt;')}</b><small>${KN[d.kind]||d.kind} · ${d.addr}${last&&d.addr===last.addr?' · son kullanılan':''}</small></button>`).join('')};
+ const n=[];if(!inf.bt)n.push('Bu cihazda Bluetooth bulunamadı; WiFi seçenekleri kullanılabilir.');else if(!inf.btOn)n.push('Bluetooth kapalı.');
+ if(inf.bt&&!inf.perm)n.push('Bluetooth izni verilmedi; izin penceresi açılıyor, izin verip tekrar dene.');
+ n.push('Eşleşmiş cihazlar listede. Vgate için klasik Bluetooth\'ta "Android-Vlink"i seç. Listede yoksa önce Android ayarlarından eşleştir ya da BLE tara.');
+ $('pkN').textContent=n.join(' ');draw();$('pick').hidden=false;
+ const end=d=>{$('pick').hidden=true;$('pkScan').disabled=false;$('pkScan').textContent='BLE tara';done(d)};
+ $('pkL').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=list[+b.dataset.i];try{localStorage.setItem(DEVK,JSON.stringify(d))}catch(_){}end(d)};
+ $('pkX').onclick=()=>end(null);
+ $('pkScan').onclick=()=>{$('pkScan').disabled=true;$('pkScan').textContent='Taranıyor…';
+  S.scanW=r=>{for(const d of r)if(!list.some(x=>x.addr===d.addr))list.push(d);draw();$('pkScan').disabled=false;$('pkScan').textContent='Tekrar tara'};NAT.scan(8000)};
+})}
+async function natConnect(){
+ status('Cihaz seçiliyor…','busy');
+ const d=await pick();if(!d){status('Bağlı değil');return}
+ try{status(d.name+' bağlanıyor…','busy');log('# '+d.name+' ('+d.kind+' '+d.addr+') bağlanıyor');
+  const n=await natOpen(d.kind,d.addr);
+  S.nat=true;S.wr={nat:1};S.demo=false;
+  const r=await cmd('ATI',3000);
+  if(!r||r==='TIMEOUT'||r==='NOCONN')throw new Error('Adaptör komutlara cevap vermiyor');
+  await afterConnect(n||d.name)}
+ catch(e){S.nat=false;S.wr=null;try{NAT.close()}catch(_){}status('Bağlı değil');log('! '+e.message);ask('Bağlantı hatası',e.message)}}
+
 function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
  if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
-async function write(s){const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
+async function write(s){if(S.nat){NAT.write(s);return}const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
  if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
  const run=()=>new Promise(res=>{if(!S.wr)return res('NOCONN');S.buf='';
