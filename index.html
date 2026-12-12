@@ -444,7 +444,8 @@ async function connect(all){
 }
 async function afterConnect(name){
  log('# Bağlandı: '+name);
- for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
+ S.skip=0;S.buf='';status('ELM ayarlanıyor… ATZ','busy');await cmd('ATZ',2500);await new Promise(r=>setTimeout(r,300));S.skip=0;S.buf='';
+ for(const c of ['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
  status('PID taranıyor…','busy');await obdMode();
  await scanSup();
  status(name+' · bağlı','on');
@@ -500,14 +501,18 @@ function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.get
  S.auto=true;clearTimeout(S.autoT);S.autoT=setTimeout(async()=>{if(!S.auto||S.wr||S.demo)return;
   try{await natTry(d,true)}catch(e){if(S.auto)natAuto(8000)}},ms)}
 
-function onData(t){S.buf+=t;const i=S.buf.indexOf('>');
- if(i>=0&&S.pend){const r=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r.trim())}}
+function onData(t){S.buf+=t;let i;
+ while(S.skip>0&&(i=S.buf.indexOf('>'))>=0){S.buf=S.buf.slice(i+1);S.skip--}
+ i=S.buf.indexOf('>');
+ if(i>=0&&S.pend){let r=S.buf.slice(0,i).trim();S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);
+  const e=p.c.replace(/\s/g,'').toUpperCase(),n=r.replace(/^[\r\n]+/,'');if(e&&n.replace(/\s/g,'').toUpperCase().startsWith(e)){let k=0,m=0;while(m<e.length&&k<n.length){if(!/\s/.test(n[k]))m++;k++}r=n.slice(k).trim()}
+  p.res(r)}}
 async function write(s){if(S.nat){NAT.write(s);return}const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
  if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
- const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');S.buf='';const t0=performance.now();
+ const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');if(S.skip&&performance.now()-S.skipT>3000)S.skip=0;onData('');if(!S.skip)S.buf='';const t0=performance.now();
   const res=v=>{if(v!=='TIMEOUT'){S.rq=(S.rq||0)+1;S.rt=(S.rt||0)+performance.now()-t0}r0(v)};
-  const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm};write(c+'\r').catch(()=>{})});
+  const tm=setTimeout(()=>{S.pend=null;S.skip=(S.skip||0)+1;S.skipT=performance.now();res('TIMEOUT')},ms);S.pend={res,tm,c};write(c+'\r').catch(()=>{})});
  const p=S.q.then(run).then(r=>{if(!quiet)log('> '+c+'\n'+r);return r});S.q=p.catch(()=>{});return p}
 function bytes(r){
  if(!r||/NO DATA|ERROR|\?|STOPPED|UNABLE|TIMEOUT|NOCONN|BUS/.test(r))return null;
