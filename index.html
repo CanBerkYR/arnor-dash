@@ -98,6 +98,11 @@ h2{font-size:22px;margin:0 0 14px}
 .tile .v small{font-size:14px;color:var(--mu);font-weight:500;margin-inline-start:4px}
 .tile .mm{font-size:12px;color:var(--mu)}
 .tile.na{opacity:.35}
+.tile.warn{border-color:#f5b400}
+.tile.crit{border-color:#ff3b30;animation:crit .8s ease-in-out infinite}
+.tile.crit .v span{color:#ff6b61}
+@keyframes crit{50%{box-shadow:0 0 0 2px #ff3b30,0 0 26px rgba(255,59,48,.65);background-color:rgba(255,59,48,.14)}}
+@media (prefers-reduced-motion:reduce){.tile.crit{animation:none;box-shadow:0 0 0 2px #ff3b30}}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .tiles.edit .tile{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;animation:wig .5s ease-in-out infinite alternate}
 .tiles.edit .tile:nth-child(2n){animation-delay:-.25s}
@@ -395,10 +400,10 @@ const Z={
  fuel:{lo:[5,10,15]}};
 function zcol(k,v){const z=Z[k];let h=142,side='';
  if(z&&!(z.when&&!z.when())){
-  if(z.cold!=null&&v<z.cold)return['#38bdf8','SOĞUK'];
+  if(z.cold!=null&&v<z.cold)return['#38bdf8','SOĞUK',-1];
   if(z.hi&&v>z.hi[0]){const[g,o,r]=z.hi;h=v>=r?0:v>=o?30-30*(v-o)/(r-o):142-112*(v-g)/(o-g);side='YÜKSEK'}
   else if(z.lo&&v<z.lo[2]){const[r,o,g]=z.lo;h=v<=r?0:v<=o?30*(v-r)/(o-r):30+112*(v-o)/(g-o);side='DÜŞÜK'}}
- return[`hsl(${h.toFixed(0)} 85% 52%)`,h>=120?'':h<=8?side:'DİKKAT']}
+ return[`hsl(${h.toFixed(0)} 85% 52%)`,h>=120?'':h<=8?side:'DİKKAT',h>=120?0:h<=8?2:1]}
 $('tiles').innerHTML=TILE.map(k=>{const d=DEF[k];return `<div class="tile na" id="t-${k}" style="--c:${BASE[k]||'#9aa1ac'}"><div class="l"><i></i>${d.n}<em></em></div><div class="v num"><span>—</span><small>${d.u}</small></div><svg class="sp" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/><polyline points=""/></svg><div class="mb"><div></div></div><div class="mm num">—</div></div>`}).join('');
 // grafik çipleri
 const COL=['#ff7a1a','#c6ccd4','#38bdf8','#22c55e','#e879f9','#facc15','#f87171','#2dd4bf','#a78bfa','#fb923c','#60a5fa','#a3e635','#f472b6','#fde047','#5eead4','#fca5a5','#93c5fd','#d9f99d'];
@@ -443,9 +448,11 @@ async function connect(all){
  }catch(e){status('Bağlı değil');log('! '+e.message);if(!/cancel/i.test(e.message))ask('Bağlantı hatası',e.message+' ('+e.name+')')}
 }
 async function afterConnect(name){
+ if(S.demo)demo();S.v={};S.mm={};S.h=[];S.n=0;
  log('# Bağlandı: '+name);
- S.skip=0;S.buf='';status('ELM ayarlanıyor… ATZ','busy');await cmd('ATZ',2500);await new Promise(r=>setTimeout(r,300));S.skip=0;S.buf='';
- for(const c of ['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
+ S.echo=false;S.buf='';status('ELM ayarlanıyor… ATZ','busy');await cmd('ATZ',2500);
+ await quiet(400);S.buf='';S.echo=true;
+ for(const c of ['ATE1','ATL0','ATS0','ATH0','ATAT1','ATSP6']){status('ELM ayarlanıyor… '+c,'busy');await cmd(c)}
  status('PID taranıyor…','busy');await obdMode();
  await scanSup();
  status(name+' · bağlı','on');
@@ -501,18 +508,22 @@ function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.get
  S.auto=true;clearTimeout(S.autoT);S.autoT=setTimeout(async()=>{if(!S.auto||S.wr||S.demo)return;
   try{await natTry(d,true)}catch(e){if(S.auto)natAuto(8000)}},ms)}
 
-function onData(t){S.buf+=t;let i;
- while(S.skip>0&&(i=S.buf.indexOf('>'))>=0){S.buf=S.buf.slice(i+1);S.skip--}
- i=S.buf.indexOf('>');
- if(i>=0&&S.pend){let r=S.buf.slice(0,i).trim();S.buf=S.buf.slice(i+1);const p=S.pend;S.pend=null;clearTimeout(p.tm);
-  const e=p.c.replace(/\s/g,'').toUpperCase(),n=r.replace(/^[\r\n]+/,'');if(e&&n.replace(/\s/g,'').toUpperCase().startsWith(e)){let k=0,m=0;while(m<e.length&&k<n.length){if(!/\s/.test(n[k]))m++;k++}r=n.slice(k).trim()}
-  p.res(r)}}
+// Cevap eşleme: yankı açıkken her cevabın ilk satırı kendi komutudur; eşleşmeyen (geç kalmış) cevap atılır.
+const nrm=x=>x.replace(/\s/g,'').toUpperCase();
+function onData(t){S.buf+=t;S.lastRx=performance.now();let i;
+ if(S.mon){let j;while((j=S.buf.search(/[\r\n>]/))>=0){const l=S.buf.slice(0,j).trim();S.buf=S.buf.slice(j+1);if(l&&l!=='ATMA')log(((performance.now()-S.mon)/1000).toFixed(3)+'  '+l)}return}
+ while(S.pend&&(i=S.buf.indexOf('>'))>=0){const ch=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);
+  const ls=ch.split(/[\r\n]+/),f=ls.findIndex(x=>x.trim()),w=nrm(S.pend.c);
+  let r;if(f>=0&&nrm(ls[f])===w)r=ls.slice(f+1).join('\r').trim();
+  else if(S.echo)continue;else r=ch.trim();
+  const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r)}}
+function quiet(ms){return new Promise(res=>{const st=performance.now();(function w(){const l=S.lastRx||0;if(performance.now()-Math.max(l,st)>=ms||performance.now()-st>3000)res();else setTimeout(w,50)})()})}
 async function write(s){if(S.nat){NAT.write(s);return}const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
  if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
- const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');if(S.skip&&performance.now()-S.skipT>3000)S.skip=0;onData('');if(!S.skip)S.buf='';const t0=performance.now();
+ const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');if(!S.echo)S.buf='';const t0=performance.now();
   const res=v=>{if(v!=='TIMEOUT'){S.rq=(S.rq||0)+1;S.rt=(S.rt||0)+performance.now()-t0}r0(v)};
-  const tm=setTimeout(()=>{S.pend=null;S.skip=(S.skip||0)+1;S.skipT=performance.now();res('TIMEOUT')},ms);S.pend={res,tm,c};write(c+'\r').catch(()=>{})});
+  const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm,c};write(c+'\r').catch(()=>{})});
  const p=S.q.then(run).then(r=>{if(!quiet)log('> '+c+'\n'+r);return r});S.q=p.catch(()=>{});return p}
 function bytes(r){
  if(!r||/NO DATA|ERROR|\?|STOPPED|UNABLE|TIMEOUT|NOCONN|BUS/.test(r))return null;
@@ -553,7 +564,7 @@ async function stopPoll(){S.poll=false;await S.loopP}
 
 // ---- demo ----
 let demoT=null;
-function demo(){if(S.demo){S.demo=false;clearInterval(demoT);status('Bağlı değil');$('bDemo').textContent='Demo';return}
+function demo(){S.v={};S.mm={};S.h=[];if(S.demo){S.demo=false;clearInterval(demoT);status(S.wr?'Bağlı':'Bağlı değil');$('bDemo').textContent='Demo';paint();return}
  S.demo=true;$('bDemo').textContent='Demoyu durdur';status('Demo verisi','busy');
  demoT=setInterval(()=>{const t=performance.now()/1000,c=(Math.sin(t*.7)+1)/2;
   set('rpm',900+c*5800);set('map',38+c*205);set('baro',101);set('spd',Math.round(c*180));set('tps',c*100);set('load',20+c*75);
@@ -578,7 +589,7 @@ function paint(){raf=0;const v=S.v;
  const h=S.h,tN=h.length?h[h.length-1].t:0;
  for(const k of TILE){const el=$('t-'+k);if(!el)continue;const x=v[k],has=x!=null;el.classList.toggle('na',!has);if(!has)continue;
   el.querySelector('.v span').textContent=fmt(k,x);const m=S.mm[k];el.querySelector('.mm').textContent='min '+fmt(k,m.lo)+' · maks '+fmt(k,m.hi);
-  const [zc,zl]=zcol(k,x);el.style.setProperty('--c',zc);el.querySelector('em').textContent=zl;
+  const [zc,zl,zs]=zcol(k,x);el.style.setProperty('--c',zs>0?(zs>1?'#ff3b30':'#f5b400'):(BASE[k]||'#9aa1ac'));el.classList.toggle('warn',zs===1);el.classList.toggle('crit',zs===2);el.querySelector('em').textContent=zs>0?'⚠ '+zl:zl;el.querySelector('em').style.color=zs<0?'#38bdf8':'';
   const [lo,hi]=DEF[k].r,f=y=>(34-2-Math.max(0,Math.min(1,(y-lo)/(hi-lo)))*30).toFixed(1);
   el.querySelector('.mb div').style.width=Math.max(0,Math.min(100,(x-lo)/(hi-lo)*100))+'%';
   let pts='';for(const q of h){if(q[k]==null)continue;if(tN-q.t>10)continue;pts+=(100-(tN-q.t)/10*100).toFixed(1)+','+f(q[k])+' '}
@@ -645,10 +656,14 @@ $('bClr').onclick=async()=>{if(!need())return;if(!await ask(modName()+' arızala
  $('dtc').innerHTML=`<p class="note">${b.includes(0x54)?'Silindi. Kontrol için tekrar oku.':'Silme onaylanmadı. Ham cevap: '+r.replace(/</g,'&lt;')}</p>`};
 
 // ---- terminal ----
-$('fT').onsubmit=async e=>{e.preventDefault();if(!need())return;const c=$('iT').value.trim().toUpperCase();if(!c)return;$('iT').value='';
- if(S.poll){await stopPoll();log('# Canlı okuma durdu. Devam için OBD modu.')}await cmd(c,4000)};
+$('fT').onsubmit=async e=>{e.preventDefault();if(!need())return;const c=$('iT').value.trim().toUpperCase();$('iT').value='';
+ if(S.mon){S.monStop=1;write('\r').catch(()=>{});await quiet(300);S.mon=0;S.monStop=0;S.buf='';log('# Dinleme durdu');return}
+ if(!c)return;
+ if(S.poll){await stopPoll();log('# Canlı okuma durdu. Devam için OBD modu.')}
+ if(c==='ATMA'){await S.q;await quiet(200);S.buf='';S.mon=performance.now();S.monStop=0;log('# Dinleme başladı (ATMA). Satır başı: saniye. Durdurmak için Gönder\'e bas.');write('ATMA\r').catch(()=>{});return}
+ await cmd(c,4000)};
 $('bU').onclick=async()=>{if(!need())return;await stopPoll();await udsMode();log('# UDS modu: DME 0x12 (okuma durdu)')};
-$('bO').onclick=async()=>{if(!need())return;await stopPoll();for(const c of ['ATD','ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP6'])await cmd(c,1500,1);await obdMode();log('# OBD modu: ayarlar sıfırlandı, canlı okuma başladı');startPoll()};
+$('bO').onclick=async()=>{if(!need())return;await stopPoll();for(const c of ['ATD','ATE1','ATL0','ATS0','ATH0','ATAT1','ATSP6'])await cmd(c,1500,1);await obdMode();log('# OBD modu: ayarlar sıfırlandı, canlı okuma başladı');startPoll()};
 
 // ---- butonlar ----
 $('bCon').onclick=()=>connect(false);$('bDemo').onclick=demo;
