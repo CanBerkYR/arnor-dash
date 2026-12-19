@@ -20,7 +20,7 @@
 #include "freertos/queue.h"
 #include "elm.h"
 
-#define FW_VERSION "1.0"
+#define FW_VERSION "1.1"
 #define PIN_CAN_TX GPIO_NUM_5
 #define PIN_CAN_RX GPIO_NUM_4
 
@@ -152,10 +152,23 @@ static void wifiBegin() {
 }
 
 // Bir karakter geldi: satır tamamlanınca ELM'e ver
+// ATMA başladıktan sonraki ilk 500 ms'de gelen karakterler yok sayılır
+// (bazı BLE yığınları komutun arkasından fazladan bayt gönderebiliyor).
+static uint32_t monStart = 0;
+static unsigned monIgn = 0;
+static char monIgnHex[40] = "";
+
 static void feed(int s, char ch) {
   lastActivity = millis();
   if (elm.monitoring) {  // ATMA sırasında herhangi bir tuş durdurur
-    if (s == cur) elm.stopMonitor();
+    if (s != cur) return;
+    if (millis() - monStart < 500) {
+      size_t n = strlen(monIgnHex);
+      if (n + 4 < sizeof monIgnHex) snprintf(monIgnHex + n, sizeof monIgnHex - n, "%02X ", (uint8_t)ch);
+      monIgn++;
+      return;
+    }
+    elm.stopMonitor();
     return;
   }
   if (ch == '\r' || ch == '\n') {
@@ -164,6 +177,7 @@ static void feed(int s, char ch) {
     std::string l = lineBuf[s];
     lineBuf[s].clear();
     elm.line(l);
+    if (elm.monitoring) { monStart = millis(); monIgn = 0; monIgnHex[0] = 0; }
   } else if (lineBuf[s].size() < 8200) {
     lineBuf[s] += ch;
   }
@@ -227,12 +241,12 @@ static std::string extAt(const std::string& a) {
   if (a == "ZINFO") {
     twai_status_info_t st = {};
     if (canOk) twai_get_status_info(&st);
-    char b[200];
-    snprintf(b, sizeof b, "ARNOR %s | CAN %s tx_err %lu rx_err %lu | son CAN %lus once | WiFi %s | BLE %s | uyku %s",
+    char b[300];
+    snprintf(b, sizeof b, "ARNOR %s | CAN %s tx_err %lu rx_err %lu | son CAN %lus once | WiFi %s | BLE %s | uyku %s | ATMA yok sayilan %u: %s",
              FW_VERSION, canOk ? (st.state == TWAI_STATE_RUNNING ? "calisiyor" : "hata") : "yok",
              (unsigned long)st.tx_error_counter, (unsigned long)st.rx_error_counter,
              (unsigned long)((millis() - lastCanRx) / 1000),
-             (client && client.connected()) ? "bagli" : "-", bleConn ? "bagli" : "-", sleepOn ? "acik" : "kapali");
+             (client && client.connected()) ? "bagli" : "-", bleConn ? "bagli" : "-", sleepOn ? "acik" : "kapali", monIgn, monIgnHex);
     return b;
   }
   return "";
