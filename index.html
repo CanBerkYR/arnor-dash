@@ -511,19 +511,22 @@ function natAuto(ms){if(!NAT)return;let d=null;try{d=JSON.parse(localStorage.get
 // Cevap eşleme: yankı açıkken her cevabın ilk satırı kendi komutudur; eşleşmeyen (geç kalmış) cevap atılır.
 const nrm=x=>x.replace(/\s/g,'').toUpperCase();
 function onData(t){S.buf+=t;S.lastRx=performance.now();let i;
- if(S.mon){let j;while((j=S.buf.search(/[\r\n>]/))>=0){const l=S.buf.slice(0,j).trim();S.buf=S.buf.slice(j+1);if(l&&l!=='ATMA')log(((performance.now()-S.mon)/1000).toFixed(3)+'  '+l)}return}
+ if(S.mon){let j;while(S.mon&&(j=S.buf.search(/[\r\n>]/))>=0){const l=S.buf.slice(0,j).trim();S.buf=S.buf.slice(j+1);
+  if(l==='STOPPED'){S.mon=0;S.buf=S.buf.replace(/^[\r\n]*>?/,'');log('# Dinleme durdu');break}
+  if(l&&l!=='ATMA')log(((performance.now()-S.mon)/1000).toFixed(3)+'  '+l)}if(S.mon)return}
  while(S.pend&&(i=S.buf.indexOf('>'))>=0){const ch=S.buf.slice(0,i);S.buf=S.buf.slice(i+1);
   const ls=ch.split(/[\r\n]+/),f=ls.findIndex(x=>x.trim()),w=nrm(S.pend.c);
   let r;if(f>=0&&nrm(ls[f])===w)r=ls.slice(f+1).join('\r').trim();
   else if(S.echo)continue;else r=ch.trim();
   const p=S.pend;S.pend=null;clearTimeout(p.tm);p.res(r)}}
+async function stopMon(){if(!S.mon)return;write('\r').catch(()=>{});const st=performance.now();while(S.mon&&performance.now()-st<800)await new Promise(r=>setTimeout(r,30));if(S.mon){S.mon=0;log('# Dinleme durdu')}S.buf=''}
 function quiet(ms){return new Promise(res=>{const st=performance.now();(function w(){const l=S.lastRx||0;if(performance.now()-Math.max(l,st)>=ms||performance.now()-st>3000)res();else setTimeout(w,50)})()})}
 async function write(s){if(S.nat){NAT.write(s);return}const b=enc.encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
  if(S.wm)await S.wr.writeValueWithoutResponse(c);else await S.wr.writeValueWithResponse(c)}}
 function cmd(c,ms=1500,quiet){
- const run=()=>new Promise(r0=>{if(!S.wr)return r0('NOCONN');if(!S.echo)S.buf='';const t0=performance.now();
+ const run=async()=>{if(S.mon)await stopMon();return new Promise(r0=>{if(!S.wr)return r0('NOCONN');if(!S.echo)S.buf='';const t0=performance.now();
   const res=v=>{if(v!=='TIMEOUT'){S.rq=(S.rq||0)+1;S.rt=(S.rt||0)+performance.now()-t0}r0(v)};
-  const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm,c};write(c+'\r').catch(()=>{})});
+  const tm=setTimeout(()=>{S.pend=null;res('TIMEOUT')},ms);S.pend={res,tm,c};write(c+'\r').catch(()=>{})})};
  const p=S.q.then(run).then(r=>{if(!quiet)log('> '+c+'\n'+r);return r});S.q=p.catch(()=>{});return p}
 function bytes(r){
  if(!r||/NO DATA|ERROR|\?|STOPPED|UNABLE|TIMEOUT|NOCONN|BUS/.test(r))return null;
@@ -657,7 +660,7 @@ $('bClr').onclick=async()=>{if(!need())return;if(!await ask(modName()+' arızala
 
 // ---- terminal ----
 $('fT').onsubmit=async e=>{e.preventDefault();if(!need())return;const c=$('iT').value.trim().toUpperCase();$('iT').value='';
- if(S.mon){S.monStop=1;write('\r').catch(()=>{});await quiet(300);S.mon=0;S.monStop=0;S.buf='';log('# Dinleme durdu');return}
+ if(S.mon){await stopMon();if(!c)return}
  if(!c)return;
  if(S.poll){await stopPoll();log('# Canlı okuma durdu. Devam için OBD modu.')}
  if(c==='ATMA'){await S.q;await quiet(200);S.buf='';S.mon=performance.now();S.monStop=0;log('# Dinleme başladı (ATMA). Satır başı: saniye. Durdurmak için Gönder\'e bas.');write('ATMA\r').catch(()=>{});return}
