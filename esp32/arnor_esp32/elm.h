@@ -72,6 +72,7 @@ class Elm {
   bool headers = false, spaces = true, echo = true, linefeed = false, caf = true;
   uint32_t stMs = 200;
   uint8_t pad = 0x00;
+  bool noPad = false;  // ATPADOFF: DLC = veri uzunluğu (BMW tester gibi), ATPADON: 8 bayt
 
  private:
   CanIf& can;
@@ -80,7 +81,7 @@ class Elm {
   void defaults() {
     header = 0x7DF; cra = -1; cea = -1; cer = -1;
     headers = false; spaces = true; echo = true; linefeed = false; caf = true;
-    stMs = 200; pad = 0x00; monitoring = false;
+    stMs = 200; pad = 0x00; noPad = false; monitoring = false;
   }
 
   void emit(const std::string& s) {
@@ -154,6 +155,8 @@ class Elm {
     if (pre("ST") && a.size() == 4 && isHex(a.substr(2))) {
       long v = hexNum(a.substr(2)); stMs = v ? (uint32_t)v * 4 : 200; reply("OK"); return;
     }
+    if (is("PADOFF")) { noPad = true; reply("OK"); return; }
+    if (is("PADON")) { noPad = false; reply("OK"); return; }
     if (pre("PAD") && a.size() == 5 && isHex(a.substr(3))) { pad = (uint8_t)hexNum(a.substr(3)); reply("OK"); return; }
     // Kabul edilip yok sayılanlar
     if (pre("SP") || pre("TP") || pre("AT") || pre("M") || pre("CFC") || pre("CSM") || pre("AL") ||
@@ -177,7 +180,7 @@ class Elm {
   }
 
   bool sendFrame(const uint8_t* b, int n) {
-    CanFrame f; f.id = header; f.len = 8;
+    CanFrame f; f.id = header; f.len = noPad ? n : 8;
     for (int i = 0; i < 8; i++) f.d[i] = i < n ? b[i] : pad;
     return can.send(f);
   }
