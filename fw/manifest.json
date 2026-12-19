@@ -1,6 +1,6 @@
 {
   "name": "Arnor ESP32 OBD",
-  "version": "1.0-3",
+  "version": "1.1-4",
   "new_install_prompt_erase": true,
   "builds": [
     { "chipFamily": "ESP32-S3", "parts": [ { "path": "arnor-esp32.bin", "offset": 0 } ] }
